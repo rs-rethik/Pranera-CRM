@@ -1,5 +1,5 @@
 <template>
-	<section class="flex flex-col rounded-lg border border-outline-gray-1 bg-surface-white">
+	<section class="flex flex-col rounded-lg border border-outline-gray-1 bg-surface-base">
 		<header class="flex items-baseline justify-between gap-3 px-4 pt-4">
 			<h2 class="text-base font-medium text-ink-gray-8">{{ title }}</h2>
 			<span v-if="subtitle" class="truncate text-sm text-ink-gray-5">{{ subtitle }}</span>

@@ -9,7 +9,7 @@
 		</p>
 		<div v-else class="min-h-0 overflow-auto">
 			<table class="w-full min-w-[640px] text-left text-base">
-				<thead class="sticky top-0 bg-surface-white text-sm text-ink-gray-5">
+				<thead class="sticky top-0 bg-surface-elevation-1 text-sm text-ink-gray-5">
 					<tr class="border-b border-outline-gray-1">
 						<th
 							v-for="column in columns"

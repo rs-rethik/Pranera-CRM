@@ -1,7 +1,7 @@
 <template>
 	<button
 		type="button"
-		class="flex min-h-[104px] flex-col gap-2 rounded-lg border border-outline-gray-1 bg-surface-white p-4 text-left transition-colors hover:border-outline-gray-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+		class="flex min-h-[104px] flex-col gap-2 rounded-lg border border-outline-gray-1 bg-surface-base p-4 text-left transition-colors hover:border-outline-gray-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
 		:title="tooltip"
 		@click="$emit('open')"
 	>
