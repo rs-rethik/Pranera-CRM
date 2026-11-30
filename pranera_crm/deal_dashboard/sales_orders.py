@@ -1,3 +1,5 @@
+from functools import cached_property
+
 import frappe
 
 from pranera_crm.deal_dashboard.buckets import Buckets
@@ -8,7 +10,7 @@ from pranera_crm.deal_dashboard.erpnext_data import (
 	qualified,
 	submitted_orders,
 )
-from pranera_crm.deal_dashboard.filters import DashboardFilters
+from pranera_crm.deal_dashboard.filters import DashboardFilters, territory_with_children
 from pranera_crm.deal_dashboard.scope import SalesScope
 
 FIELDS = ["name", "customer", "customer_name", "transaction_date", "base_net_total"]
@@ -35,6 +37,7 @@ class SalesOrderMetrics:
 			person["kgs"] += order["kgs"]
 			person["value"] += order["value"]
 		return {
+			"unit": self.filters.granularity,
 			"orders": len(orders),
 			"kgs": sum(order["kgs"] for order in orders),
 			"value": sum(order["value"] for order in orders),
@@ -46,24 +49,41 @@ class SalesOrderMetrics:
 		if self.sales_persons == ():
 			return []
 		headers = self._from_deal_field() | self._from_deal_quotations()
-		if not headers:
+		persons = order_sales_persons(list(headers))
+		# an order belongs to the first Sales Person of its Sales Team, in the scope as in the table
+		names = [name for name in headers if self._covers(persons.get(name))]
+		if not names:
 			return []
-		names = list(headers)
 		kgs = order_kgs("name", ["name", "in", names])
-		persons = order_sales_persons(names)
-		return [
+		orders = [
 			{
 				"name": name,
-				"label": row.customer_name or row.customer,
-				"date": row.transaction_date,
-				"value": row.base_net_total or 0.0,
+				"label": headers[name].customer_name or headers[name].customer,
+				"date": headers[name].transaction_date,
+				"value": headers[name].base_net_total or 0.0,
 				"kgs": kgs.get(name, 0.0),
 				"sales_person": persons.get(name),
-				"deal": row.get("deal"),
+				"deal": headers[name].get("deal"),
 				"doctype": SALES_ORDER,
 			}
-			for name, row in sorted(headers.items(), key=lambda item: item[1].transaction_date, reverse=True)
+			for name in names
 		]
+		return sorted(orders, key=lambda order: order["date"], reverse=True)
+
+	def _covers(self, person: str | None) -> bool:
+		return self.sales_persons is None or person in self.sales_persons
+
+	@cached_property
+	def territory_deals(self) -> list[str] | None:
+		"""The deals of the Territory filter, which an order has through its deal; None without the filter.
+
+		Read without the user's permissions: it only says which deals are in a territory.
+		The orders themselves are read with them.
+		"""
+		if not self.filters.territory:
+			return None
+		territories = territory_with_children(self.filters.territory)
+		return frappe.get_all("CRM Deal", filters={"territory": ["in", territories]}, pluck="name")
 
 	def _filters(self) -> list:
 		filters = [["transaction_date", "between", self.filters.date_range]]
@@ -74,13 +94,17 @@ class SalesOrderMetrics:
 	def _from_deal_field(self) -> dict:
 		if not frappe.get_meta(SALES_ORDER).has_field("custom_crm_deal"):
 			return {}
+		of_deal = [SALES_ORDER, "custom_crm_deal", "is", "set"]
+		deals = self.territory_deals
+		if deals is not None:
+			of_deal = [SALES_ORDER, "custom_crm_deal", "in", deals or [""]]
 		rows = submitted_orders(
 			[
 				*(f"`tabSales Order`.{field} as {field}" for field in FIELDS),
 				"`tabSales Order`.custom_crm_deal as deal",
 			],
 			*self._filters(),
-			[SALES_ORDER, "custom_crm_deal", "is", "set"],
+			of_deal,
 			group_by="`tabSales Order`.name",
 		)
 		return {row.name: row for row in rows}
@@ -89,11 +113,15 @@ class SalesOrderMetrics:
 		"""Orders made from a Quotation that CRM made from a deal (Quotation.crm_deal)."""
 		if not frappe.get_meta("Quotation").has_field("crm_deal"):
 			return {}
+		of_deal = ["crm_deal", "is", "set"]
+		deals = self.territory_deals
+		if deals is not None:
+			of_deal = ["crm_deal", "in", deals or [""]]
 		quotations = dict(
 			frappe.get_list(
 				"Quotation",
 				fields=["name", "crm_deal"],
-				filters={"docstatus": 1, "crm_deal": ["is", "set"]},
+				filters=[["docstatus", "=", 1], of_deal],
 				as_list=True,
 				limit_page_length=0,
 			)

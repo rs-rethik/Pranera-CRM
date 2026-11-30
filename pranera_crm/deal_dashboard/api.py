@@ -1,6 +1,6 @@
 import frappe
 from crm.utils import sales_user_only
-from frappe.utils import cint
+from frappe.utils import cint, now_datetime
 from frappe.utils.caching import redis_cache
 
 from pranera_crm.deal_dashboard.customers import CustomerMetrics
@@ -24,13 +24,21 @@ def get_section(
 	granularity: str = "day",
 	sales_persons: str | None = None,
 	territory: str | None = None,
+	refresh: int = 0,
 ) -> dict:
-	"""One section of the Deal Dashboard: customers, deals or sales_orders."""
+	"""One section of the Deal Dashboard: customers, deals or sales_orders.
+
+	`refresh` drops what is cached for the user, so the Refresh button reads the records again.
+	"""
 	if section not in SECTIONS:
 		frappe.throw(frappe._("Section {0} is not part of the Deal Dashboard").format(section))
 	frappe.has_permission("CRM Deal", "read", throw=True)
 	filters = DashboardFilters.build(from_date, to_date, granularity, sales_persons, territory)
-	return _cached_section(section, frappe.session.user, _cache_version(), filters.cache_key())
+	user = frappe.session.user
+	if cint(refresh):
+		_set_new_cache_version(user)
+	version = f"{_cache_version()}:{_cache_version(user)}"
+	return _cached_section(section, user, version, filters.cache_key())
 
 
 @frappe.whitelist(methods=["GET"])
@@ -42,7 +50,9 @@ def get_rows(
 	granularity: str = "day",
 	sales_persons: str | None = None,
 	territory: str | None = None,
-	value: str | None = None,
+	stage: str | None = None,
+	sales_person: str | None = None,
+	period: str | None = None,
 	sort: str = "date",
 	descending: int = 1,
 	start: int = 0,
@@ -51,7 +61,7 @@ def get_rows(
 	"""The records behind one number of the dashboard."""
 	frappe.has_permission("CRM Deal", "read", throw=True)
 	filters = DashboardFilters.build(from_date, to_date, granularity, sales_persons, territory)
-	rows = Rows(filters, SalesScope(), segment, value)
+	rows = Rows(filters, SalesScope(), segment, stage, sales_person, period)
 	return rows.page(sort, bool(cint(descending)), start, page_length)
 
 
@@ -81,16 +91,22 @@ def bump_cache_version(doc=None, method=None):
 	frappe.db.after_commit.add(_set_new_cache_version)
 
 
-def _set_new_cache_version():
-	frappe.cache.set_value(CACHE_VERSION_KEY, frappe.generate_hash(length=8))
+def _set_new_cache_version(user: str | None = None):
+	"""A new version for every user, or for one user only (their Refresh button)."""
+	frappe.cache.set_value(_version_key(user), frappe.generate_hash(length=8))
 
 
-def _cache_version() -> str:
-	return frappe.cache.get_value(CACHE_VERSION_KEY) or ""
+def _cache_version(user: str | None = None) -> str:
+	return frappe.cache.get_value(_version_key(user)) or ""
+
+
+def _version_key(user: str | None) -> str:
+	return f"{CACHE_VERSION_KEY}:{user}" if user else CACHE_VERSION_KEY
 
 
 @redis_cache(ttl=CACHE_SECONDS)
 def _cached_section(section: str, user: str, version: str, filters_key: tuple) -> dict:
 	# `user` and `version` only make the key: the numbers differ per user and per saved record
 	filters = DashboardFilters.build(*filters_key)
-	return SECTIONS[section](filters, SalesScope(user)).build()
+	# `as_of`: when these numbers were read, which can be up to a minute before they are shown
+	return {**SECTIONS[section](filters, SalesScope(user)).build(), "as_of": str(now_datetime())}

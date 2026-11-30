@@ -76,9 +76,9 @@ class DealMetrics(DealQuery):
 	def delivered_deals(self, since) -> list[dict]:
 		"""Delivered deals with the day they became Delivered and their Kgs.
 
-		The day comes from the status log: when the current Delivered status began. A deal
-		created as Delivered began there on its creation day. Becoming Delivered modifies
-		the deal, so one delivered since `since` was modified since then.
+		The day comes from the status log: when the row of the current Delivered status was
+		written. A deal created as Delivered became Delivered on its creation day. Becoming
+		Delivered modifies the deal, so one delivered since `since` was modified since then.
 		"""
 		candidates = self.get_list(
 			["name", "closed_date", "modified"],
@@ -98,8 +98,11 @@ class DealMetrics(DealQuery):
 		return deals
 
 	def _delivered_since(self, names: list[str]) -> dict:
+		# CRM writes the log's from_date with the server's clock, which can be hours away from
+		# the site's time zone (UTC on Pranera's server). Frappe writes the row's creation in
+		# site time, like every other date here, so the day is read from that.
 		rows = self.get_list(
-			["`tabCRM Deal`.name as name", f"`tab{LOG}`.from_date as began"],
+			["`tabCRM Deal`.name as name", f"`tab{LOG}`.creation as began"],
 			["name", "in", names],
 			[LOG, "from", "=", DELIVERED],
 			[LOG, "to", "is", "not set"],
@@ -115,21 +118,8 @@ class DealMetrics(DealQuery):
 
 	def conversion(self) -> dict:
 		"""Deals created in the period: how far each got along the stage path, and the win rate."""
-		created = ["creation", "between", [self.filters.from_date, f"{self.filters.to_date} 23:59:59.999999"]]
-		deals = self.get_list(["name", "status"], created)
-		history = self.get_list(
-			["`tabCRM Deal`.name as name", f"`tab{LOG}`.`from` as stage"],
-			created,
-			child=True,
-			group_by=f"`tabCRM Deal`.name, `tab{LOG}`.`from`",
-		)
+		deals, furthest = self.created_deals()
 		path = self.stages.path
-		position = {name: index for index, name in enumerate(path)}
-		furthest = {deal.name: position.get(deal.status, -1) for deal in deals}
-		for row in history:
-			if row.name in furthest:
-				furthest[row.name] = max(furthest[row.name], position.get(row.stage, -1))
-
 		reached = [sum(1 for reach in furthest.values() if reach >= index) for index in range(len(path))]
 		won = sum(1 for deal in deals if deal.status in self.stages.won)
 		lost = sum(1 for deal in deals if deal.status in self.stages.lost)
@@ -147,6 +137,27 @@ class DealMetrics(DealQuery):
 				for index, stage in enumerate(path)
 			],
 		}
+
+	def created_deals(self) -> tuple[list[dict], dict[str, int]]:
+		"""Deals created in the period, and how far along the stage path each one got.
+
+		"How far" is the position of the furthest stage in the deal's status log or its
+		current stage; -1 for a deal that was only ever On Hold or Lost.
+		"""
+		created = ["creation", "between", [self.filters.from_date, f"{self.filters.to_date} 23:59:59.999999"]]
+		deals = self.get_list(["name", "status", "organization", "creation", *self.owner_group()], created)
+		history = self.get_list(
+			["`tabCRM Deal`.name as name", f"`tab{LOG}`.`from` as stage"],
+			created,
+			child=True,
+			group_by=f"`tabCRM Deal`.name, `tab{LOG}`.`from`",
+		)
+		position = {name: index for index, name in enumerate(self.stages.path)}
+		furthest = {deal.name: position.get(deal.status, -1) for deal in deals}
+		for row in history:
+			if row.name in furthest:
+				furthest[row.name] = max(furthest[row.name], position.get(row.stage, -1))
+		return deals, furthest
 
 
 def _total(deals: list[dict], start, end) -> dict:

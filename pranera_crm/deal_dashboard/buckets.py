@@ -1,6 +1,8 @@
 from datetime import date, timedelta
 
-from frappe.utils import add_months, add_years, getdate
+from frappe.utils import add_months, add_years, get_first_day_of_week, getdate
+
+UNITS = ("day", "week", "month", "year")
 
 
 class Buckets:
@@ -34,7 +36,8 @@ class Buckets:
 		if self.unit == "month":
 			return day.replace(day=1)
 		if self.unit == "week":
-			return day - timedelta(days=day.weekday())
+			# the site's own first day of the week (System Settings), as its date pickers show it
+			return get_first_day_of_week(day)
 		return day
 
 	def next(self, start: date) -> date:
@@ -43,3 +46,15 @@ class Buckets:
 		if self.unit == "month":
 			return getdate(add_months(start, 1))
 		return start + timedelta(days=7 if self.unit == "week" else 1)
+
+
+def bucket_count(unit: str, first: date, last: date) -> int:
+	"""How many buckets a trend from `first` to `last` has."""
+	buckets = Buckets(unit, ())
+	if unit == "day":
+		return (last - first).days + 1
+	if unit == "week":
+		return (buckets.start(last) - buckets.start(first)).days // 7 + 1
+	if unit == "month":
+		return (last.year - first.year) * 12 + last.month - first.month + 1
+	return last.year - first.year + 1
