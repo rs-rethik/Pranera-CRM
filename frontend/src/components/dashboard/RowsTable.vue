@@ -100,19 +100,19 @@ import { computed, ref, watch } from 'vue'
 import { Badge, Button, ErrorMessage, Skeleton } from 'frappe-ui'
 import { apiGet, errorMessage } from '@/lib/api'
 import { API, formatKgs, fullAmount, personLabel } from '@/lib/dashboard'
+import { embedded, toShell } from '@/lib/embed'
 import { formatDate } from '@/lib/format'
 import { __ } from '@/translation'
 
 const props = defineProps({
 	segment: { type: String, required: true },
-	value: { type: String, default: '' },
+	// what narrows the list to one bar or table cell: { stage, sales_person, period }
+	narrow: { type: Object, default: () => ({}) },
 	// the dashboard's filters, as the API takes them
 	params: { type: Object, required: true },
 	emptyText: { type: String, default: () => __('Nothing here.') },
 	pageLength: { type: Number, default: 20 },
 })
-
-const embedded = new URLSearchParams(window.location.search).get('embed') === '1'
 
 const CUSTOMER_SEGMENTS = ['active', 'new', 'potential']
 const DATE_LABELS = {
@@ -120,8 +120,9 @@ const DATE_LABELS = {
 	new: __('Last order'),
 	potential: __('Last deal'),
 	pipeline: __('Updated'),
-	pipeline_person: __('Updated'),
 	delivered: __('Delivered on'),
+	conversion: __('Created on'),
+	closed: __('Created on'),
 	sales_orders: __('Order date'),
 }
 // CRM records open in CRM's own router; ERPNext ones in Desk, in a new tab
@@ -161,7 +162,8 @@ const rows = ref([])
 const total = ref(0)
 const loading = ref(false)
 const error = ref('')
-const sort = ref(CUSTOMER_SEGMENTS.includes(props.segment) ? 'kgs' : 'date')
+// newest first; Kgs are read for the page shown, and for every row only when they order the list
+const sort = ref('date')
 const descending = ref(true)
 let request = 0
 
@@ -173,7 +175,7 @@ async function load(start = 0) {
 		const page = await apiGet(`${API}.get_rows`, {
 			...props.params,
 			segment: props.segment,
-			value: props.value,
+			...props.narrow,
 			sort: sort.value,
 			descending: descending.value ? 1 : 0,
 			start,
@@ -190,7 +192,7 @@ async function load(start = 0) {
 }
 
 watch(
-	() => [props.segment, props.value, JSON.stringify(props.params)],
+	() => [props.segment, JSON.stringify(props.narrow), JSON.stringify(props.params)],
 	() => load(),
 	{
 		immediate: true,
@@ -228,10 +230,7 @@ function open(event, row) {
 		window.open(route.path, route.crm && !embedded ? '_self' : '_blank', 'noopener')
 		return
 	}
-	// inside CRM the record opens in CRM's own router (the panel closes with the navigation)
-	window.parent.postMessage(
-		{ type: 'pranera:open-crm', path: route.path },
-		window.location.origin
-	)
+	// inside CRM the record opens through CRM's own router, as a step Back returns from
+	toShell({ type: 'pranera:open-crm', path: route.path })
 }
 </script>

@@ -10,3 +10,17 @@ body {
   overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+/*
+ * Inside CRM, what CRM floats over the page (its help card) would cover part of a dialog.
+ * The shell says how much of the page is covered from each edge (crm_shell/dialogs.js)
+ * and a dialog keeps clear of it. On its own, the page has nothing over it.
+ */
+.dialog-scroll-container {
+  padding: var(--crm-covered-top, 0px) var(--crm-covered-right, 0px)
+    var(--crm-covered-bottom, 0px) var(--crm-covered-left, 0px);
+}
+
+.dialog-scroll-container > div {
+  min-height: calc(100vh - var(--crm-covered-top, 0px) - var(--crm-covered-bottom, 0px));
+}

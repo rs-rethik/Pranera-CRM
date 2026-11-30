@@ -27,7 +27,7 @@ class SalesScope:
 			return None
 		if not self.user_sales_person:
 			return ()
-		return tuple(sales_person_subtree(self.user_sales_person))
+		return with_subtrees((self.user_sales_person,))
 
 	def sales_persons(self, selected: tuple[str, ...]) -> tuple[str, ...] | None:
 		"""The Sales Persons a customer or order widget covers; None means no limit."""
@@ -92,21 +92,17 @@ def user_sales_persons() -> dict[str, str]:
 
 def with_subtrees(selected: tuple[str, ...]) -> tuple[str, ...]:
 	"""A picked group stands for everyone below it in the Sales Person tree."""
-	names = set()
+	if not selected:
+		return ()
+	# the whole tree in one read: it is about a hundred rows, and the picks can be many
+	tree = frappe.get_all("Sales Person", fields=["name", "lft", "rgt"])
+	bounds = {node.name: node for node in tree}
+	names = set(selected)
 	for name in selected:
-		names.update(sales_person_subtree(name) or [name])
+		top = bounds.get(name)
+		if top:
+			names.update(node.name for node in tree if top.lft <= node.lft and node.rgt <= top.rgt)
 	return tuple(sorted(names))
-
-
-def sales_person_subtree(sales_person: str) -> list[str]:
-	bounds = frappe.db.get_value("Sales Person", sales_person, ["lft", "rgt"], as_dict=True)
-	if not bounds:
-		return []
-	return frappe.get_all(
-		"Sales Person",
-		filters={"lft": [">=", bounds.lft], "rgt": ["<=", bounds.rgt]},
-		pluck="name",
-	)
 
 
 def clear_cache(doc=None, method=None):

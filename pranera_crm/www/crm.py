@@ -1,5 +1,5 @@
 """Overrides CRM's /crm page (this app is installed after crm, so Frappe picks
-this template first) only to add the Deal Dashboard item to CRM's sidebar.
+this template first) only to load the scripts that put the Deal Dashboard in CRM's shell.
 
 Everything else - permission checks, boot data, the page itself - is CRM's own:
 crm.html includes crm/www/crm.html unchanged. Nothing in the crm app is modified.
@@ -10,9 +10,22 @@ from frappe.utils import get_build_version
 
 no_cache = 1
 
+# Loaded in this order after CRM's own scripts. crm_shell/ adds the Deal Dashboard as a page
+# of CRM (see crm_shell/core.js).
+SCRIPTS = (
+	"crm_shell/core",
+	"crm_shell/host",
+	"crm_shell/bridges",
+	"crm_shell/dialogs",
+	"crm_shell/tooltip",
+	"crm_shell/sidebar",
+	"crm_shell/start",
+)
+
 
 def get_context():
 	context = crm.get_context()
-	# cache-buster for crm_sidebar_ext.js; not a boot key, so it never reaches window.*
+	context.pranera_scripts = SCRIPTS
+	# cache-buster for the scripts; not a boot key, so it never reaches window.*
 	context.pranera_build_version = get_build_version()
 	return context

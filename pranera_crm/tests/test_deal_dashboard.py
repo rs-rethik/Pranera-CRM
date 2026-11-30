@@ -3,6 +3,7 @@ from crm.tests import CRMTestCase
 from frappe.utils import add_days, add_months, get_first_day, get_last_day, getdate, nowdate
 
 from pranera_crm.deal_dashboard import api
+from pranera_crm.deal_dashboard.buckets import Buckets
 from pranera_crm.deal_dashboard.customers import CustomerMetrics
 from pranera_crm.deal_dashboard.deals import DealMetrics, _change
 from pranera_crm.deal_dashboard.filters import DashboardFilters
@@ -19,6 +20,8 @@ MANAGER = "zzt.dash.manager@example.com"
 REP, OTHER_REP = "zzt.dash.rep@example.com", "zzt.dash.rep2@example.com"
 LEAD_PERSON, REP_PERSON, OTHER_PERSON = "ZZT Head", "ZZT Rep", "ZZT Rep Two"
 KG_ITEM, PCS_ITEM, CONE_ITEM = "ZZT-FABRIC-KG", "ZZT-COLLAR-PCS", "ZZT-YARN-CONE"
+# a piece item that also carries a "Kg = 1" conversion row, as many of Pranera's items do
+PCS_ITEM_WITH_KG_ROW = "ZZT-CUFF-PCS"
 STAGES = [
 	("ZZT Requirement", "Open"),
 	("ZZT Quotation Sent", "Ongoing"),
@@ -31,7 +34,9 @@ STAGES = [
 ]
 
 
-class TestDealDashboard(CRMTestCase):
+class DealDashboardTestCase(CRMTestCase):
+	"""Stages, items, users and a Sales Person tree for the dashboard tests; no tests of its own."""
+
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.today = getdate(nowdate())
@@ -50,6 +55,7 @@ class TestDealDashboard(CRMTestCase):
 		make_item(KG_ITEM, "Kg")
 		make_item(PCS_ITEM, "Nos")
 		make_item(CONE_ITEM, "Nos", kg_factor=4)  # 1 Kg is 4 cones
+		make_item(PCS_ITEM_WITH_KG_ROW, "Nos", kg_factor=1)
 		ensure_user(MANAGER, ["Sales User"])
 		ensure_user(REP, ["Sales User"])
 		ensure_user(OTHER_REP, ["Sales User"])
@@ -75,6 +81,8 @@ class TestDealDashboard(CRMTestCase):
 	def deals(self, user="Administrator", **changes) -> dict:
 		return DealMetrics(self.filters(**changes), SalesScope(user)).build()
 
+
+class TestDealDashboard(DealDashboardTestCase):
 	# ---- Kgs ----
 
 	def test_lines_become_kgs_from_their_uom_or_item(self):
@@ -85,6 +93,14 @@ class TestDealDashboard(CRMTestCase):
 		self.assertEqual(converter.convert(7, None, KG_ITEM), 7)  # no UOM: the item's stock UOM
 		self.assertIsNone(converter.convert(50, "Pcs", PCS_ITEM))
 		self.assertEqual(converter.convert(20, None, CONE_ITEM), 5)  # 20 cones at 4 a Kg
+
+	def test_a_one_to_one_kg_row_does_not_turn_pieces_into_kgs(self):
+		converter = KgsConverter({PCS_ITEM_WITH_KG_ROW})
+
+		self.assertIsNone(converter.convert(34, None, PCS_ITEM_WITH_KG_ROW))
+		make_deal("ZZT Requirement", REP, [(34, None, PCS_ITEM_WITH_KG_ROW), (10, "Kgs", KG_ITEM)])
+		pipeline = self.deals()["pipeline"]
+		self.assertEqual((pipeline["kgs"], pipeline["not_in_kgs"]), (10, 1))
 
 	# ---- 4. pipeline ----
 
@@ -186,6 +202,7 @@ class TestDealDashboard(CRMTestCase):
 		self.assertEqual(sorted(row["name"] for row in metrics.active()), sorted([old, new]))
 		self.assertEqual([row["name"] for row in metrics.new()], [new])
 		potential = metrics.potential()
+		metrics.add_kgs("potential", potential)  # a list reads its Kgs when it is shown
 		self.assertEqual(
 			[(row["name"], row["kgs"], row["sales_person"]) for row in potential],
 			[("ZZT Prospect", 60, REP_PERSON)],
@@ -290,9 +307,12 @@ def make_deal(status: str, owner: str, lines: list[tuple], **fields):
 
 
 def set_delivered_on(deal, day):
-	"""Move the day the deal became Delivered: its open status-log row."""
+	"""Move the day the deal became Delivered: when its open status-log row was written."""
 	row = deal.status_change_log[-1]
-	frappe.db.set_value("CRM Status Change Log", row.name, "from_date", f"{getdate(day)} 10:00:00")
+	stamp = f"{getdate(day)} 10:00:00"
+	frappe.db.set_value(
+		"CRM Status Change Log", row.name, {"creation": stamp, "from_date": stamp}, update_modified=False
+	)
 	frappe.db.set_value(
 		"CRM Deal",
 		deal.name,
@@ -320,9 +340,15 @@ def make_customer(name: str, sales_person: str) -> str:
 	return name
 
 
-def make_order(customer: str, qty: float, day, deal: str | None = None, rate: float = 100):
-	persons = frappe.get_all(
-		"Sales Team", filters={"parent": customer, "parenttype": "Customer"}, pluck="sales_person"
+def make_order(
+	customer: str, qty: float, day, deal: str | None = None, rate: float = 100, team: list[str] | None = None
+):
+	"""A submitted Sales Order with the customer's Sales Team, or with `team` in that order."""
+	persons = team or frappe.get_all(
+		"Sales Team",
+		filters={"parent": customer, "parenttype": "Customer"},
+		pluck="sales_person",
+		order_by="idx asc",
 	)
 	order = frappe.get_doc(
 		{
@@ -333,7 +359,9 @@ def make_order(customer: str, qty: float, day, deal: str | None = None, rate: fl
 			"delivery_date": add_days(getdate(day), 7),
 			"custom_crm_deal": deal,
 			"items": [{"item_code": KG_ITEM, "qty": qty, "rate": rate}],
-			"sales_team": [{"sales_person": person, "allocated_percentage": 100} for person in persons],
+			"sales_team": [
+				{"sales_person": person, "allocated_percentage": 100 / len(persons)} for person in persons
+			],
 		}
 	)
 	order.flags.ignore_permissions = True

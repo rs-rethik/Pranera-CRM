@@ -46,7 +46,13 @@ class KgsConverter:
 			filters={"parenttype": "Item", "parent": ["in", list(items)], "conversion_factor": [">", 0]},
 			fields=["parent", "uom", "conversion_factor"],
 		)
-		return {row.parent: flt(row.conversion_factor) for row in rows if is_kg(row.uom)}
+		# Items carry "Kgs = 1" rows beside a stock UOM of Pcs. One piece is not one kilogram:
+		# a factor of exactly 1 is true only when the stock UOM is Kg itself, which convert() reads first.
+		return {
+			row.parent: flt(row.conversion_factor)
+			for row in rows
+			if is_kg(row.uom) and flt(row.conversion_factor) != 1
+		}
 
 
 # the product line fields on CRM Deal; the item and UOM ones are Pranera's custom fields

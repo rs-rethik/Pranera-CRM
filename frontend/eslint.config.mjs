@@ -27,5 +27,13 @@ export default [
     files: ['src/sw.js'],
     languageOptions: { globals: { ...globals.serviceworker } },
   },
+  {
+    // the browser checks: node code, with functions that run in the page
+    files: ['tests/e2e/**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { ...globals.browser, ...globals.node },
+    },
+  },
   configPrettier,
 ]

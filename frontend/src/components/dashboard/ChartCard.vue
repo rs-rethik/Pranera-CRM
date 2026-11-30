@@ -8,9 +8,18 @@
 		     (`fit`) grows with its rows instead -->
 		<div
 			class="p-4"
-			:class="fit && !loading && !empty ? 'max-h-[420px] overflow-auto' : 'h-[280px]'"
+			:class="
+				fit && !loading && !empty && !error ? 'max-h-[420px] overflow-auto' : 'h-[280px]'
+			"
 		>
 			<Skeleton v-if="loading" class="h-full w-full rounded" />
+			<div
+				v-else-if="error"
+				class="flex h-full flex-col items-center justify-center gap-2 text-center"
+			>
+				<span class="lucide-circle-alert size-6 text-ink-red-8" aria-hidden="true" />
+				<p class="max-w-xs text-sm text-ink-gray-6">{{ __('Could not load') }}</p>
+			</div>
 			<div
 				v-else-if="empty"
 				class="flex h-full flex-col items-center justify-center gap-1 text-center"
@@ -25,6 +34,7 @@
 
 <script setup>
 import { Skeleton } from 'frappe-ui'
+import { __ } from '@/translation'
 
 defineProps({
 	title: { type: String, required: true },
@@ -33,5 +43,7 @@ defineProps({
 	empty: { type: Boolean, default: false },
 	emptyText: { type: String, default: '' },
 	fit: { type: Boolean, default: false },
+	// the message of a failed read: the card says so in place of the chart
+	error: { type: String, default: '' },
 })
 </script>

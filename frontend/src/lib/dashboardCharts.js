@@ -32,6 +32,8 @@ function base(colors) {
 		textStyle: { fontFamily: 'InterVar, Inter, sans-serif', color: colors.text },
 		tooltip: {
 			trigger: 'axis',
+			// inside its chart, as frappe-ui's own charts keep theirs: never cut at the page's edge
+			confine: true,
 			axisPointer: { type: 'shadow', shadowStyle: { opacity: 0.06 } },
 			backgroundColor: colors.surface,
 			borderColor: colors.line,

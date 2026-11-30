@@ -6,7 +6,11 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, add_years, date_diff, getdate
 
-GRANULARITIES = ("day", "week", "month", "year")
+from pranera_crm.deal_dashboard.buckets import UNITS, bucket_count
+
+GRANULARITIES = UNITS
+# a trend with more bars than this is unreadable, and a range of decades by day is a costly request
+MAX_BUCKETS = 400
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,12 @@ class DashboardFilters:
 			frappe.throw(_("From Date and To Date are required"))
 		if end < start:
 			frappe.throw(_("To Date {0} is before From Date {1}").format(end, start))
+		if bucket_count(granularity, start, end) > MAX_BUCKETS:
+			frappe.throw(
+				_(
+					"{0} to {1} is too long to show by {2}. Choose a longer grouping or a shorter range."
+				).format(start, end, granularity)
+			)
 		return cls(start, end, granularity, _sales_person_list(sales_persons), territory or None)
 
 	def previous(self) -> "DashboardFilters":

@@ -44,15 +44,49 @@ const iso = (date) =>
 		date.getDate()
 	).padStart(2, '0')}`
 
-/** First and last day of a preset, as YYYY-MM-DD. Weeks start on Monday. */
-export function presetRange(preset, today = new Date()) {
+const fromIso = (text) => {
+	const [year, month, day] = text.split('-').map(Number)
+	return new Date(year, month - 1, day)
+}
+
+/**
+ * Today in the site's time zone, as a local-midnight Date. The server keeps every date
+ * in that zone, so "today" must not follow the clock of a browser somewhere else.
+ */
+export function siteToday(site = getSite(), now = new Date()) {
+	const zone = site.timezone?.system
+	if (zone) {
+		try {
+			const parts = new Intl.DateTimeFormat('en-CA', {
+				timeZone: zone,
+				year: 'numeric',
+				month: '2-digit',
+				day: '2-digit',
+			})
+			return fromIso(parts.format(now))
+		} catch {
+			// a zone name this browser does not know: its own date is the best guess
+		}
+	}
+	return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+/** The first day of the week from System Settings, as a Date.getDay() number; Sunday when unset. */
+export function weekStartsOn(site = getSite()) {
+	return Math.max(WEEKDAYS.indexOf(site.first_day_of_the_week), 0)
+}
+
+/** First and last day of a preset, as YYYY-MM-DD. */
+export function presetRange(preset, today = siteToday(), weekStart = weekStartsOn()) {
 	const year = today.getFullYear()
 	const month = today.getMonth()
 	const day = today.getDate()
-	const monday = day - ((today.getDay() + 6) % 7)
+	const firstOfWeek = day - ((today.getDay() - weekStart + 7) % 7)
 	const ranges = {
 		today: [today, today],
-		this_week: [new Date(year, month, monday), new Date(year, month, monday + 6)],
+		this_week: [new Date(year, month, firstOfWeek), new Date(year, month, firstOfWeek + 6)],
 		this_month: [new Date(year, month, 1), new Date(year, month + 1, 0)],
 		this_year: [new Date(year, 0, 1), new Date(year, 11, 31)],
 	}
@@ -62,6 +96,36 @@ export function presetRange(preset, today = new Date()) {
 
 export function granularityFor(preset) {
 	return PRESET_GRANULARITY[preset] || DEFAULTS.granularity
+}
+
+// the server refuses a trend with more bars than this (filters.py MAX_BUCKETS)
+export const MAX_BUCKETS = 400
+
+/** How many bars a trend from `from` to `to` has, give or take one for a part week. */
+export function bucketCount(unit, from, to) {
+	const first = fromIso(from)
+	const last = fromIso(to)
+	const days = Math.round((last - first) / 86400000) + 1
+	if (unit === 'day') return days
+	if (unit === 'week') return Math.ceil(days / 7) + 1
+	const months =
+		(last.getFullYear() - first.getFullYear()) * 12 + last.getMonth() - first.getMonth() + 1
+	return unit === 'month' ? months : last.getFullYear() - first.getFullYear() + 1
+}
+
+/** The groupings a range can be drawn in without more bars than a chart can show. */
+export function allowedGranularities(from, to) {
+	return GRANULARITIES.map((g) => g.value).filter(
+		(unit) => bucketCount(unit, from, to) <= MAX_BUCKETS
+	)
+}
+
+/** The filters with a grouping their range allows: the finest allowed one when theirs is too fine. */
+export function withAllowedGranularity(filters) {
+	const { from, to } = dateRange(filters)
+	const allowed = allowedGranularities(from, to)
+	if (!allowed.length || allowed.includes(filters.granularity)) return filters
+	return { ...filters, granularity: allowed[0] }
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -87,7 +151,7 @@ export function filtersFromQuery(query = {}) {
 				granularity: granularityFor(DEFAULTS.preset),
 			})
 	}
-	return filters
+	return withAllowedGranularity(filters)
 }
 
 /** Only what differs from the defaults, so a plain link stays short. */

@@ -41,7 +41,7 @@ def crm_url_for_request() -> str:
 
 
 def is_dashboard_request() -> bool:
-	"""/deal_wizard/dashboard, which crm_sidebar_ext.js shows inside CRM."""
+	"""/deal_wizard/dashboard, which public/js/crm_shell shows inside CRM, as a page of CRM."""
 	parts = [p for p in frappe.local.request.path.split("/") if p]
 	return parts[:2] == ["deal_wizard", "dashboard"]
 

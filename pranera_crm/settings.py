@@ -82,7 +82,8 @@ def get_site_properties() -> dict:
 		"number_format": system("number_format") or "#,###.##",
 		"float_precision": cint(system("float_precision")) or 3,
 		"currency_precision": cint(system("currency_precision")) or 2,
-		"first_day_of_the_week": system("first_day_of_the_week") or "Monday",
+		# unset means Sunday to Frappe (frappe.utils.get_first_day_of_the_week), so it does here too
+		"first_day_of_the_week": system("first_day_of_the_week") or "Sunday",
 		"currency": currency,
 		"currency_symbol": (frappe.db.get_value("Currency", currency, "symbol") if currency else None)
 		or currency,

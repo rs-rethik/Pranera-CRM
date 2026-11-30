@@ -1,4 +1,5 @@
 import { call } from 'frappe-ui'
+import { embedded, shellPath } from '@/lib/embed'
 import { __ } from '@/translation'
 
 const CSRF_RELOAD_FLAG = 'pranera:csrf-reloaded'
@@ -12,6 +13,11 @@ export function loginUrl(path = currentPath()) {
 }
 
 export function redirectToLogin() {
+	// inside CRM the whole of CRM signs in again and comes back, not the page in its frame
+	if (embedded && window.top !== window) {
+		window.top.location.assign(loginUrl(shellPath()))
+		return
+	}
 	window.location.assign(loginUrl())
 }
 
