@@ -1,7 +1,7 @@
 <template>
 	<div>
 		<table class="w-full text-left text-base">
-			<thead class="sticky top-0 bg-surface-white text-sm text-ink-gray-5">
+			<thead class="sticky top-0 bg-surface-base text-sm text-ink-gray-5">
 				<tr class="border-b border-outline-gray-1">
 					<th class="py-2 pr-3 font-normal">{{ __('Sales Person') }}</th>
 					<th

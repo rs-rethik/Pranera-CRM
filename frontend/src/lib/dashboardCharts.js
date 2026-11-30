@@ -22,7 +22,7 @@ function theme() {
 		text: token('--ink-gray-6', '#525252'),
 		strong: token('--ink-gray-8', '#171717'),
 		line: token('--outline-gray-1', '#EDEDED'),
-		surface: token('--surface-white', '#FFFFFF'),
+		surface: token('--surface-elevation-1', '#FFFFFF'),
 	}
 }
 
