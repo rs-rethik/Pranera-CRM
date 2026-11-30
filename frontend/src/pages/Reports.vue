@@ -1,11 +1,14 @@
 <template>
-	<!-- Shown inside CRM (crm_sidebar_ext.js opens it with ?embed=1): the reports in the user's
+	<!-- Shown inside CRM (pranera_crm/public/js/crm_shell shows it as a page of CRM): the reports in the user's
 	     sidebar, and where to add or remove them. -->
 	<main class="flex h-dvh flex-col bg-surface-base">
 		<header
 			class="flex h-10.5 shrink-0 items-center justify-between gap-2 border-b py-[7px] pl-2 pr-3 sm:pl-5 sm:pr-5"
 		>
-			<Breadcrumbs :items="[{ label: __('Reports') }]" />
+			<div class="flex min-w-0 items-center gap-1">
+				<ShellMenuButton />
+				<Breadcrumbs :items="[{ label: __('Reports') }]" />
+			</div>
 			<div class="flex items-center gap-2">
 				<Button
 					variant="solid"
@@ -18,15 +21,6 @@
 					:label="__('Back to CRM')"
 					icon-left="lucide-arrow-left"
 					@click="goToCrm"
-				/>
-				<!-- inside CRM on mobile the panel covers the whole screen, so it needs a way out -->
-				<Button
-					v-if="embedded"
-					class="sm:hidden"
-					variant="ghost"
-					icon="lucide-x"
-					:aria-label="__('Close')"
-					@click="closePanel"
 				/>
 			</div>
 		</header>
@@ -208,6 +202,8 @@
 </template>
 
 <script setup>
+import ShellMenuButton from '@/components/ShellMenuButton.vue'
+import { embedded, toShell } from '@/lib/embed'
 import { computed, onMounted, ref } from 'vue'
 import {
 	Breadcrumbs,
@@ -221,8 +217,6 @@ import {
 } from 'frappe-ui'
 import { api, errorMessage } from '@/lib/api'
 import { __ } from '@/translation'
-
-const embedded = new URLSearchParams(window.location.search).get('embed') === '1'
 
 const pinned = ref(null)
 const available = ref(null)
@@ -277,8 +271,7 @@ async function loadAvailable() {
 }
 
 // tells CRM's sidebar to show the new list
-const notifySidebar = () =>
-	window.parent.postMessage({ type: 'pranera:pins-changed' }, window.location.origin)
+const notifySidebar = () => toShell({ type: 'pranera:pins-changed' })
 
 function openAddModal() {
 	selected.value = []
@@ -341,10 +334,6 @@ async function removeReport(report) {
 	} finally {
 		removing.value = null
 	}
-}
-
-function closePanel() {
-	window.parent.postMessage('pranera:close-panel', window.location.origin)
 }
 
 function goToCrm() {

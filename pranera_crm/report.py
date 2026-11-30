@@ -10,9 +10,10 @@ from frappe.utils import cint, flt
 #
 # Any Report (Query Report / Script Report) that lives under the "FCRM" module is
 # presumed built for CRM data and safe to offer. Each CRM user pins the ones they
-# want from the Reports panel (crm_sidebar_ext.js). The selection is saved to user
+# want on the Reports page (/crm/pinned-reports). The selection is saved to user
 # defaults (tabDefaultValue), so no extra doctype or migration is needed.
-# The page that shows a report is /deal_wizard/reports/<name>, embedded in CRM.
+# The page that shows a report is /deal_wizard/reports/<name>, which
+# public/js/crm_shell shows as a page of CRM.
 
 PINNED_REPORTS_KEY = "_crm_pinned_reports"
 

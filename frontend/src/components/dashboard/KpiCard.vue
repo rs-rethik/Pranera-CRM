@@ -10,6 +10,11 @@
 			<Skeleton class="h-7 w-28 rounded" />
 			<Skeleton class="h-4 w-20 rounded" />
 		</template>
+		<!-- a failed read must not look like a number, or like loading that never ends -->
+		<template v-else-if="error">
+			<span class="text-2xl font-semibold leading-7 text-ink-gray-5">—</span>
+			<span class="text-sm text-ink-red-8">{{ __('Could not load') }}</span>
+		</template>
 		<template v-else>
 			<span class="text-2xl font-semibold leading-7 text-ink-gray-9">{{ value }}</span>
 			<span class="flex min-h-4 items-center gap-2 text-sm text-ink-gray-5">
@@ -35,6 +40,7 @@
 import { computed } from 'vue'
 import { Skeleton } from 'frappe-ui'
 import { formatNumber } from '@/lib/format'
+import { __ } from '@/translation'
 
 const props = defineProps({
 	label: { type: String, required: true },
@@ -46,6 +52,8 @@ const props = defineProps({
 	changeSuffix: { type: String, default: '%' },
 	lowerIsBetter: { type: Boolean, default: false },
 	loading: { type: Boolean, default: false },
+	// the message of a failed read; the card then shows no number
+	error: { type: String, default: '' },
 })
 defineEmits(['open'])
 

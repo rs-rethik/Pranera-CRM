@@ -46,7 +46,7 @@ PANEL_PAGES = ("reports", "dashboard")
 
 def is_panel_request() -> bool:
 	"""/deal_wizard/reports[/<report>] and /deal_wizard/dashboard, which
-	crm_sidebar_ext.js shows inside CRM."""
+	public/js/crm_shell shows inside CRM, as pages of CRM."""
 	parts = [p for p in frappe.local.request.path.split("/") if p]
 	return len(parts) >= 2 and parts[0] == "deal_wizard" and parts[1] in PANEL_PAGES
 

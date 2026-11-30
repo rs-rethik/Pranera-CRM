@@ -10,12 +10,13 @@
 			v-if="filters.preset === 'custom'"
 			class="w-56"
 			:model-value="[filters.from, filters.to]"
+			:format="dateFormat"
 			:placeholder="__('From – to')"
 			@update:model-value="setRange"
 		/>
 		<TabButtons
 			:model-value="filters.granularity"
-			:buttons="GRANULARITIES"
+			:buttons="granularities"
 			@update:model-value="update({ granularity: $event })"
 		/>
 		<MultiSelect
@@ -41,7 +42,18 @@
 <script setup>
 import { computed } from 'vue'
 import { Button, DateRangePicker, MultiSelect, Select, TabButtons } from 'frappe-ui'
-import { DEFAULTS, GRANULARITIES, PRESETS, granularityFor, presetRange } from '@/lib/dashboard'
+import {
+	DEFAULTS,
+	GRANULARITIES,
+	PRESETS,
+	allowedGranularities,
+	dateRange,
+	granularityFor,
+	presetRange,
+	withAllowedGranularity,
+} from '@/lib/dashboard'
+import { getSite } from '@/lib/site'
+import { __ } from '@/translation'
 
 const props = defineProps({
 	filters: { type: Object, required: true },
@@ -57,8 +69,19 @@ const changed = computed(
 		props.filters.persons.length
 )
 
+// a grouping that would draw more bars than a chart can show is switched off
+const granularities = computed(() => {
+	const { from, to } = dateRange(props.filters)
+	const allowed = allowedGranularities(from, to)
+	return GRANULARITIES.map((g) => ({ ...g, disabled: !allowed.includes(g.value) }))
+})
+
+// the date picker shows dates the way the site writes them (dd-mm-yyyy -> DD-MM-YYYY)
+const dateFormat = (getSite().date_format || 'yyyy-mm-dd').toUpperCase()
+
 function update(patch) {
-	emit('change', { ...props.filters, ...patch })
+	// a longer range may no longer fit the grouping that was chosen for a shorter one
+	emit('change', withAllowedGranularity({ ...props.filters, ...patch }))
 }
 
 function setPreset(preset) {

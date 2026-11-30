@@ -1,15 +1,18 @@
 <template>
-	<!-- Shown inside CRM (crm_sidebar_ext.js opens it with ?embed=1), laid out like a CRM list page. -->
+	<!-- Shown inside CRM (pranera_crm/public/js/crm_shell shows it as a page of CRM), laid out like a CRM list page. -->
 	<main class="flex h-dvh flex-col overflow-hidden bg-surface-base">
 		<header
 			class="flex h-10.5 shrink-0 items-center justify-between gap-2 border-b py-[7px] pl-2 pr-3 sm:pl-5 sm:pr-5"
 		>
-			<Breadcrumbs
-				:items="[
-					{ label: __('Reports'), route: { name: 'Reports', query: $route.query } },
-					{ label: title },
-				]"
-			/>
+			<div class="flex min-w-0 items-center gap-1">
+				<ShellMenuButton />
+				<Breadcrumbs
+					:items="[
+						{ label: __('Reports'), route: { name: 'Reports', query: $route.query } },
+						{ label: title },
+					]"
+				/>
+			</div>
 			<div class="flex items-center gap-2">
 				<!-- icon-only on phones, where the breadcrumbs need the room -->
 				<template v-for="action in actions" :key="action.name">
@@ -35,15 +38,6 @@
 					:label="__('Back to CRM')"
 					icon-left="lucide-arrow-left"
 					@click="goToCrm"
-				/>
-				<!-- inside CRM on mobile the panel covers the whole screen, so it needs a way out -->
-				<Button
-					v-if="embedded"
-					class="sm:hidden"
-					variant="ghost"
-					icon="lucide-x"
-					:aria-label="__('Close')"
-					@click="closePanel"
 				/>
 			</div>
 		</header>
@@ -282,6 +276,8 @@
 </template>
 
 <script setup>
+import ShellMenuButton from '@/components/ShellMenuButton.vue'
+import { embedded, toShell } from '@/lib/embed'
 import { computed, reactive, ref, watch } from 'vue'
 import {
 	Breadcrumbs,
@@ -310,8 +306,6 @@ import {
 import { __ } from '@/translation'
 
 const props = defineProps({ reportName: { type: String, required: true } })
-
-const embedded = new URLSearchParams(window.location.search).get('embed') === '1'
 
 const showPrintModal = ref(false)
 const showExportModal = ref(false)
@@ -528,15 +522,11 @@ function recordPath(value, column) {
 	return getRecordRoute(value, column, meta.value?.ref_doctype)
 }
 
-// Inside CRM the record opens in CRM's own router (the panel closes with the navigation).
+// Inside CRM the record opens through CRM's own router, as a step Back returns from.
 function openRecord(event, path) {
 	if (!embedded || event.ctrlKey || event.metaKey || event.shiftKey) return
 	event.preventDefault()
-	window.parent.postMessage({ type: 'pranera:open-crm', path }, window.location.origin)
-}
-
-function closePanel() {
-	window.parent.postMessage('pranera:close-panel', window.location.origin)
+	toShell({ type: 'pranera:open-crm', path })
 }
 
 function goToCrm() {

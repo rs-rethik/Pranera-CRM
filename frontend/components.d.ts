@@ -27,6 +27,7 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     RowsTable: typeof import('./src/components/dashboard/RowsTable.vue')['default']
+    ShellMenuButton: typeof import('./src/components/ShellMenuButton.vue')['default']
     StepDots: typeof import('./src/components/StepDots.vue')['default']
   }
 }

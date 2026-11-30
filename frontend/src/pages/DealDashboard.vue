@@ -1,7 +1,9 @@
 <template>
-	<!-- Shown inside CRM (crm_sidebar_ext.js opens it with ?embed=1), laid out like a CRM page. -->
+	<!-- A page of CRM: pranera_crm/public/js/crm_shell shows it in CRM's content column, with
+	     its title in CRM's own header bar. Opened on its own, it draws the header itself. -->
 	<main class="flex h-dvh flex-col overflow-hidden bg-surface-base">
 		<header
+			v-if="!nativeHeader"
 			class="flex h-10.5 shrink-0 items-center justify-between gap-2 border-b py-[7px] pl-2 pr-3 sm:pl-5 sm:pr-5"
 		>
 			<Breadcrumbs :items="[{ label: __('Deal Dashboard') }]" />
@@ -12,7 +14,7 @@
 					icon="lucide-refresh-cw"
 					:aria-label="__('Refresh')"
 					:loading="loadingAny"
-					@click="loadAll"
+					@click="refresh"
 				/>
 				<Button
 					v-if="!embedded"
@@ -20,25 +22,33 @@
 					icon-left="lucide-arrow-left"
 					@click="goToCrm"
 				/>
-				<Button
-					v-if="embedded"
-					class="sm:hidden"
-					variant="ghost"
-					icon="lucide-x"
-					:aria-label="__('Close')"
-					@click="closePanel"
-				/>
 			</div>
 		</header>
 
 		<div class="min-h-0 flex-1 overflow-y-auto bg-surface-gray-1">
 			<div class="mx-auto flex max-w-[1400px] flex-col gap-4 px-3 py-4 sm:px-5">
-				<FilterBar
-					:filters="filters"
-					:options="options"
-					@change="setFilters"
-					@reset="setFilters({ ...DEFAULTS, persons: [] })"
-				/>
+				<div class="flex flex-wrap items-start gap-2">
+					<FilterBar
+						class="min-w-0 flex-1"
+						:filters="filters"
+						:options="options"
+						@change="setFilters"
+						@reset="setFilters({ ...DEFAULTS, persons: [] })"
+					/>
+					<!-- the header bar is CRM's, so the page's own tools sit with its filters -->
+					<div v-if="nativeHeader" class="ml-auto flex h-7 items-center gap-2">
+						<span class="hidden text-sm text-ink-gray-5 md:inline">{{
+							periodNote
+						}}</span>
+						<Button
+							variant="ghost"
+							icon="lucide-refresh-cw"
+							:aria-label="__('Refresh')"
+							:loading="loadingAny"
+							@click="refresh"
+						/>
+					</div>
+				</div>
 				<p v-if="noSalesPerson" class="text-sm text-ink-gray-6">
 					{{
 						__(
@@ -53,7 +63,10 @@
 						)
 					}}
 				</p>
-				<ErrorMessage v-for="message in errors" :key="message" :message="message" />
+				<div v-if="errors.length" class="flex flex-wrap items-center gap-3">
+					<ErrorMessage v-for="message in errors" :key="message" :message="message" />
+					<Button :label="__('Try again')" icon-left="lucide-rotate-cw" @click="retry" />
+				</div>
 
 				<h2 class="pt-1 text-lg font-semibold text-ink-gray-9">{{ __('Customers') }}</h2>
 				<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -63,14 +76,16 @@
 						:label="card.label"
 						:value="card.value"
 						:hint="card.hint"
-						:loading="!data.customers"
+						:loading="waiting.customers"
+						:error="failed.customers"
 						@open="openList(card.label, card.segment)"
 					/>
 				</div>
 				<ChartCard
 					:title="__('Customers by Sales Person')"
 					:subtitle="__('Select a number to see the customers')"
-					:loading="!data.customers"
+					:loading="waiting.customers"
+					:error="failed.customers"
 					:empty="!data.customers?.by_sales_person.length"
 					:empty-text="__('No active, new or potential customers for these filters.')"
 					fit
@@ -91,7 +106,8 @@
 						"
 						:tooltip="data.deals ? formatKgs(data.deals.pipeline.kgs) : ''"
 						:hint="data.deals ? pipelineHint : ''"
-						:loading="!data.deals"
+						:loading="waiting.deals"
+						:error="failed.deals"
 						@open="openList(__('Pipeline'), 'pipeline')"
 					/>
 					<KpiCard
@@ -102,7 +118,8 @@
 						:tooltip="data.deals ? formatKgs(delivered.current.kgs) : ''"
 						:hint="data.deals ? deliveredHint : ''"
 						:change="data.deals ? delivered.vs_previous.pct : null"
-						:loading="!data.deals"
+						:loading="waiting.deals"
+						:error="failed.deals"
 						@open="openList(__('Delivered deals'), 'delivered')"
 					/>
 					<KpiCard
@@ -121,15 +138,17 @@
 								'Order Confirmed, Dispatched or Delivered against Lost, for deals created in the period'
 							)
 						"
-						:loading="!data.deals"
-						@open="openList(__('Pipeline'), 'pipeline')"
+						:loading="waiting.deals"
+						:error="failed.deals"
+						@open="openList(__('Won and lost deals'), 'closed')"
 					/>
 					<KpiCard
 						:label="__('Sales Orders from deals')"
 						:value="data.orders ? compactAmount(data.orders.value) : ''"
 						:tooltip="data.orders ? fullAmount(data.orders.value) : ''"
 						:hint="data.orders ? orderHint : ''"
-						:loading="!data.orders"
+						:loading="waiting.orders"
+						:error="failed.orders"
 						@open="openList(__('Sales Orders from deals'), 'sales_orders')"
 					/>
 				</div>
@@ -138,7 +157,8 @@
 					<ChartCard
 						:title="__('Pipeline by stage')"
 						:subtitle="__('Kg · deals, as of today')"
-						:loading="!data.deals"
+						:loading="waiting.deals"
+						:error="failed.deals"
 						:empty="!data.deals?.pipeline.deals"
 						:empty-text="__('No open deals for these filters.')"
 					>
@@ -150,7 +170,10 @@
 									openList(
 										data.deals.pipeline.by_stage[p.dataIndex].status,
 										'pipeline',
-										data.deals.pipeline.by_stage[p.dataIndex].status
+										{
+											stage: data.deals.pipeline.by_stage[p.dataIndex]
+												.status,
+										}
 									),
 							}"
 						/>
@@ -158,7 +181,8 @@
 					<ChartCard
 						:title="__('Pipeline by Sales Person')"
 						:subtitle="__('Kg · deals, as of today')"
-						:loading="!data.deals"
+						:loading="waiting.deals"
+						:error="failed.deals"
 						:empty="!data.deals?.pipeline.deals"
 						:empty-text="__('No open deals for these filters.')"
 					>
@@ -177,7 +201,8 @@
 					<ChartCard
 						:title="__('Delivered')"
 						:subtitle="trendSubtitle"
-						:loading="!data.deals"
+						:loading="waiting.deals"
+						:error="failed.deals"
 						:empty="!delivered?.current.deals"
 						:empty-text="__('No deal was delivered in this period.')"
 					>
@@ -195,7 +220,8 @@
 					</ChartCard>
 					<ChartCard
 						:title="__('Delivered: this period against earlier ones')"
-						:loading="!data.deals"
+						:loading="waiting.deals"
+						:error="failed.deals"
 						:empty="
 							!delivered ||
 							!(
@@ -231,17 +257,31 @@
 					<ChartCard
 						:title="__('Conversion by stage')"
 						:subtitle="__('Deals created in the period')"
-						:loading="!data.deals"
+						:loading="waiting.deals"
+						:error="failed.deals"
 						:empty="!data.deals?.conversion.deals"
 						:empty-text="__('No deals were created in this period.')"
 						fit
 					>
-						<ConversionSteps :steps="data.deals.conversion.stages" />
+						<ConversionSteps
+							:steps="data.deals.conversion.stages"
+							@open="
+								(step) =>
+									openList(
+										__('Deals that reached {0}', [step.stage]),
+										'conversion',
+										{
+											stage: step.stage,
+										}
+									)
+							"
+						/>
 					</ChartCard>
 					<ChartCard
 						:title="__('Sales Orders from deals')"
-						:subtitle="trendSubtitle"
-						:loading="!data.orders"
+						:subtitle="orderTrendSubtitle"
+						:loading="waiting.orders"
+						:error="failed.orders"
 						:empty="!data.orders?.orders"
 						:empty-text="__('No Sales Order was made from a deal in this period.')"
 					>
@@ -259,7 +299,8 @@
 				<ChartCard
 					:title="__('Sales Orders from deals by Sales Person')"
 					:subtitle="__('Select a number to see the orders')"
-					:loading="!data.orders"
+					:loading="waiting.orders"
+					:error="failed.orders"
 					:empty="!data.orders?.by_sales_person.length"
 					:empty-text="__('No Sales Order was made from a deal in this period.')"
 					fit
@@ -270,9 +311,11 @@
 						@open="
 							({ row }) =>
 								openList(
-									personLabel(row.sales_person),
+									`${__('Sales Orders from deals')} · ${personLabel(
+										row.sales_person
+									)}`,
 									'sales_orders',
-									personValue(row.sales_person)
+									{ sales_person: personValue(row.sales_person) }
 								)
 						"
 					/>
@@ -286,7 +329,7 @@
 					v-if="list.open"
 					class="max-h-[60vh]"
 					:segment="list.segment"
-					:value="list.value"
+					:narrow="list.narrow"
 					:params="params"
 				/>
 			</template>
@@ -295,7 +338,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Breadcrumbs, Button, Dialog, ECharts, ErrorMessage } from 'frappe-ui'
 import ChangeBadge from '@/components/dashboard/ChangeBadge.vue'
@@ -306,6 +349,7 @@ import KpiCard from '@/components/dashboard/KpiCard.vue'
 import PersonTable from '@/components/dashboard/PersonTable.vue'
 import RowsTable from '@/components/dashboard/RowsTable.vue'
 import { apiGet, errorMessage } from '@/lib/api'
+import { embedded, nativeHeader, onShellMessage } from '@/lib/embed'
 import {
 	API,
 	DEFAULTS,
@@ -336,7 +380,6 @@ const SECTIONS = { customers: 'customers', deals: 'deals', orders: 'sales_orders
 
 const route = useRoute()
 const router = useRouter()
-const embedded = route.query.embed === '1'
 
 const filters = ref(filtersFromQuery(route.query))
 const params = computed(() => apiParams(filters.value))
@@ -349,11 +392,15 @@ const options = ref({
 const data = reactive({ customers: null, deals: null, orders: null })
 const loading = reactive({ customers: false, deals: false, orders: false })
 const sectionErrors = reactive({ customers: '', deals: '', orders: '' })
-const list = reactive({ open: false, title: '', segment: 'pipeline', value: '' })
+const list = reactive({ open: false, title: '', segment: 'pipeline', narrow: {} })
 const requests = { customers: 0, deals: 0, orders: 0 }
 
 const loadingAny = computed(() => Object.values(loading).some(Boolean))
 const errors = computed(() => [...new Set(Object.values(sectionErrors).filter(Boolean))])
+// per section: no answer yet, and why not. A skeleton means "still loading", never "failed".
+const waiting = computed(() => mapSections((key) => !data[key] && !sectionErrors[key]))
+const failed = computed(() => mapSections((key) => (data[key] ? '' : sectionErrors[key])))
+const mapSections = (fn) => Object.fromEntries(Object.keys(SECTIONS).map((key) => [key, fn(key)]))
 const noSalesPerson = computed(
 	() => options.value.loaded && !options.value.sees_all && !options.value.own_sales_person
 )
@@ -366,10 +413,14 @@ const periodNote = computed(() => {
 	const { from, to } = dateRange(filters.value)
 	return from === to ? formatDate(from) : `${formatDate(from)} – ${formatDate(to)}`
 })
-const trendSubtitle = computed(() => {
-	const label = GRANULARITIES.find((g) => g.value === filters.value.granularity)?.label
-	return __('{0}, Kg', [label])
-})
+const granularityLabel = computed(
+	() => GRANULARITIES.find((g) => g.value === filters.value.granularity)?.label
+)
+const trendSubtitle = computed(() => __('{0}, Kg', [granularityLabel.value]))
+// the order bars are money, not kilograms
+const orderTrendSubtitle = computed(() => __('{0}, value', [granularityLabel.value]))
+// customers and their orders carry ERPNext territories, a different tree: the filter cannot reach them
+const noTerritory = computed(() => (filters.value.territory ? ` · ${__('all territories')}` : ''))
 const winRate = computed(() => {
 	const rate = data.deals?.conversion.win_rate
 	if (!data.deals) return ''
@@ -406,13 +457,15 @@ const customerCards = computed(() => {
 			segment: 'active',
 			label: __('Active customers'),
 			value: count('active'),
-			hint: customers ? __('Ordered since {0}', [formatDate(customers.active_since)]) : '',
+			hint: customers
+				? __('Ordered since {0}', [formatDate(customers.active_since)]) + noTerritory.value
+				: '',
 		},
 		{
 			segment: 'new',
 			label: __('Newly acquired'),
 			value: count('new'),
-			hint: __('First order in this period'),
+			hint: __('First order in this period') + noTerritory.value,
 		},
 		{
 			segment: 'potential',
@@ -438,16 +491,20 @@ const orderColumns = [
 	{ key: 'value', label: __('Value'), format: compactAmount, title: fullAmount },
 ]
 
-// built once per load: ECharts redraws whenever its options object changes
+// built once per load: ECharts redraws whenever its options object changes. The colours
+// are read from the theme's CSS variables, so a change of theme builds them again.
+const themeChanges = ref(0)
+const themeWatch = new MutationObserver(() => themeChanges.value++)
 const charts = computed(() => ({
+	theme: themeChanges.value,
 	stages: data.deals && stageBarsOptions(data.deals.pipeline.by_stage),
 	people: data.deals && personBarsOptions(data.deals.pipeline.by_sales_person),
 	delivered: data.deals && deliveredTrendOptions(data.deals.delivered),
 	comparison: data.deals && comparisonOptions(data.deals.delivered.comparison),
-	orders: data.orders && orderTrendOptions({ ...data.orders, unit: filters.value.granularity }),
+	orders: data.orders && orderTrendOptions(data.orders),
 }))
 
-async function loadSection(key) {
+async function loadSection(key, { fresh = false } = {}) {
 	const current = ++requests[key]
 	loading[key] = true
 	sectionErrors[key] = ''
@@ -455,6 +512,8 @@ async function loadSection(key) {
 		const result = await apiGet(`${API}.get_section`, {
 			...params.value,
 			section: SECTIONS[key],
+			// the Refresh button reads the records again instead of the minute-old cached answer
+			refresh: fresh ? 1 : '',
 		})
 		if (current === requests[key]) data[key] = result
 	} catch (err) {
@@ -469,60 +528,80 @@ function loadAll() {
 	for (const key of Object.keys(SECTIONS)) loadSection(key)
 }
 
+function refresh() {
+	for (const key of Object.keys(SECTIONS)) loadSection(key, { fresh: true })
+}
+
+// CRM keeps this page while the user is on its other pages, so that it comes back as it was
+// left: its filters, its scroll position, an open list. A deal may have changed meanwhile,
+// so when CRM shows the page again the numbers are read once more, behind the ones on screen.
+const stopListening = onShellMessage('pranera:shown', () => {
+	if (!loadingAny.value) loadAll()
+})
+
+function retry() {
+	for (const key of Object.keys(SECTIONS)) if (sectionErrors[key]) loadSection(key)
+}
+
 function setFilters(next) {
 	filters.value = next
 	Object.assign(data, { customers: null, deals: null, orders: null }) // skeletons, not old numbers
-	const query = { ...queryFromFilters(next), ...(embedded ? { embed: '1' } : {}) }
-	router.replace({ query })
-	// CRM keeps the filters in its own URL, so a copied link opens the same view
-	if (embedded) {
-		window.parent.postMessage(
-			{ type: 'pranera:panel-query', query: queryFromFilters(next) },
-			window.location.origin
-		)
-	}
+	// The filters live in the link. Inside CRM the router tells the shell (router.js), which
+	// puts them in CRM's own address, so a copied link opens the same view.
+	router.replace({ query: { ...queryFromFilters(next), ...(embedded ? { embed: '1' } : {}) } })
 }
 
-watch(params, loadAll, { deep: true })
+// The link changed from outside: CRM's Back or Forward went to a visit with other filters.
+watch(
+	() => route.query,
+	(query) => {
+		const next = filtersFromQuery(query)
+		if (JSON.stringify(next) === JSON.stringify(filters.value)) return
+		filters.value = next
+		Object.assign(data, { customers: null, deals: null, orders: null })
+	}
+)
+
+watch(params, () => loadAll(), { deep: true })
 
 const personValue = (person) => person || NO_SALES_PERSON
 
-function openList(title, segment, value = '') {
-	Object.assign(list, { open: true, title, segment, value: value || '' })
+/** `narrow`: the one bar or cell the list is for, as { stage, sales_person, period }. */
+function openList(title, segment, narrow = {}) {
+	Object.assign(list, { open: true, title, segment, narrow })
 }
 function openPerson(column, row) {
 	const card = customerCards.value.find((c) => c.segment === column.key)
-	openList(
-		`${card.label} · ${personLabel(row.sales_person)}`,
-		column.key,
-		personValue(row.sales_person)
-	)
+	openList(`${card.label} · ${personLabel(row.sales_person)}`, column.key, {
+		sales_person: personValue(row.sales_person),
+	})
 }
 function openPipelinePerson(row) {
-	openList(
-		`${__('Pipeline')} · ${personLabel(row.sales_person)}`,
-		'pipeline_person',
-		personValue(row.sales_person)
-	)
+	openList(`${__('Pipeline')} · ${personLabel(row.sales_person)}`, 'pipeline', {
+		sales_person: personValue(row.sales_person),
+	})
 }
 function openBucket(segment, row) {
 	const title = segment === 'delivered' ? __('Delivered') : __('Sales Orders from deals')
-	openList(
-		`${title} · ${periodLabel(row.period, filters.value.granularity)}`,
-		segment,
-		row.period
-	)
-}
-
-function closePanel() {
-	window.parent.postMessage('pranera:close-panel', window.location.origin)
+	openList(`${title} · ${periodLabel(row.period, filters.value.granularity)}`, segment, {
+		period: row.period,
+	})
 }
 
 function goToCrm() {
 	window.location.assign('/crm')
 }
 
+onBeforeUnmount(() => {
+	themeWatch.disconnect()
+	stopListening()
+})
+
 onMounted(async () => {
+	themeWatch.observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ['data-theme', 'class'],
+	})
 	loadAll()
 	try {
 		options.value = { ...(await apiGet(`${API}.get_filter_options`)), loaded: true }

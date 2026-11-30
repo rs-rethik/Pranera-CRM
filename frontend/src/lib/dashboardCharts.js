@@ -32,6 +32,8 @@ function base(colors) {
 		textStyle: { fontFamily: 'InterVar, Inter, sans-serif', color: colors.text },
 		tooltip: {
 			trigger: 'axis',
+			// inside its chart, as frappe-ui's own charts keep theirs: never cut at the page's edge
+			confine: true,
 			axisPointer: { type: 'shadow', shadowStyle: { opacity: 0.06 } },
 			backgroundColor: colors.surface,
 			borderColor: colors.line,
@@ -51,7 +53,7 @@ const valueAxis = (colors, format) => ({
 const kgAxis = (colors, values) => {
 	const tonnes = Math.max(0, ...values) >= 10000
 	return valueAxis(colors, (value) =>
-		tonnes ? `${formatNumber(value / 1000, { precision: 0 })} t` : formatKgs(value),
+		tonnes ? `${formatNumber(value / 1000, { precision: 0 })} t` : formatKgs(value)
 	)
 }
 
@@ -73,8 +75,8 @@ function tooltipRows(title, rows) {
 		.map(
 			([marker, label, value]) =>
 				`<div style="display:flex;gap:16px;justify-content:space-between"><span>${marker}${escapeHTML(
-					label,
-				)}</span><b>${escapeHTML(value)}</b></div>`,
+					label
+				)}</span><b>${escapeHTML(value)}</b></div>`
 		)
 		.join('')
 	return `<div style="font-weight:600;margin-bottom:4px">${escapeHTML(title)}</div>${lines}`
@@ -129,7 +131,7 @@ export function kgBarsOptions(rows, labelOf, { color = COLORS.open } = {}) {
 								rows[dataIndex].deals
 							}`,
 					},
-				},
+				}
 			),
 		],
 	}
@@ -158,13 +160,13 @@ export function deliveredTrendOptions(delivered) {
 		xAxis: categoryAxis(colors, labels),
 		yAxis: kgAxis(
 			colors,
-			delivered.trend.map((row) => row.kgs),
+			delivered.trend.map((row) => row.kgs)
 		),
 		series: [
 			bar(
 				__('Delivered'),
 				delivered.trend.map((row) => row.kgs),
-				COLORS.delivered,
+				COLORS.delivered
 			),
 		],
 	}
@@ -195,11 +197,11 @@ export function comparisonOptions(comparison) {
 		},
 		xAxis: categoryAxis(
 			colors,
-			periods.map(([, label]) => label),
+			periods.map(([, label]) => label)
 		),
 		yAxis: kgAxis(
 			colors,
-			periods.map(([key]) => comparison[key].kgs),
+			periods.map(([key]) => comparison[key].kgs)
 		),
 		series: [
 			{
@@ -209,7 +211,7 @@ export function comparisonOptions(comparison) {
 						value: comparison[key].kgs,
 						itemStyle: { color, borderRadius: 3 },
 					})),
-					COLORS.delivered,
+					COLORS.delivered
 				),
 				barMaxWidth: 56,
 				cursor: 'default',
@@ -241,7 +243,7 @@ export function orderTrendOptions(orders) {
 			bar(
 				__('Value'),
 				orders.trend.map((row) => row.value),
-				COLORS.value,
+				COLORS.value
 			),
 		],
 	}
