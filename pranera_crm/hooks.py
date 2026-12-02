@@ -49,15 +49,19 @@ doc_events = {
 	"CRM Lead": {
 		"validate": [
 			"pranera_crm.lost_reasons.validate",
-			# a lead for an existing customer gets the customer's Sales Person (lead_sales_person.py)
-			"pranera_crm.lead_sales_person.set_sales_person",
+			# a lead for an existing customer gets the customer's Sales Person (customer_sales_person.py)
+			"pranera_crm.customer_sales_person.set_sales_person",
 		],
 		# a lead's contact joins the organization / customer its Organization names (lead_contact.py)
 		"after_insert": "pranera_crm.lead_contact.on_lead_change",
 		"on_update": "pranera_crm.lead_contact.on_lead_change",
 	},
 	"CRM Deal": {
-		"validate": "pranera_crm.lost_reasons.validate",
+		"validate": [
+			"pranera_crm.lost_reasons.validate",
+			# a deal for an existing customer gets the customer's Sales Person (customer_sales_person.py)
+			"pranera_crm.customer_sales_person.set_sales_person",
+		],
 		# cached Deal Dashboards go stale with any deal change (one cache write, after commit)
 		"on_update": "pranera_crm.deal_dashboard.api.bump_cache_version",
 		"on_trash": "pranera_crm.deal_dashboard.api.bump_cache_version",
