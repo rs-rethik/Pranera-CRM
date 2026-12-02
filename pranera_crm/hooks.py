@@ -51,6 +51,8 @@ doc_events = {
 			"pranera_crm.lost_reasons.validate",
 			# a lead for an existing customer gets the customer's Sales Person (customer_sales_person.py)
 			"pranera_crm.customer_sales_person.set_sales_person",
+			# the lead's Organization in capitals (organization_caps.py)
+			"pranera_crm.organization_caps.lead_validate",
 		],
 		# a lead's contact joins the organization / customer its Organization names (lead_contact.py)
 		"after_insert": "pranera_crm.lead_contact.on_lead_change",
@@ -66,7 +68,13 @@ doc_events = {
 		"on_update": "pranera_crm.deal_dashboard.api.bump_cache_version",
 		"on_trash": "pranera_crm.deal_dashboard.api.bump_cache_version",
 	},
-	"CRM Organization": {"on_update": "pranera_crm.deal_dashboard.api.bump_cache_version"},
+	"CRM Organization": {
+		# organization names in capitals (organization_caps.py)
+		"before_insert": "pranera_crm.organization_caps.organization_before_insert",
+		"validate": "pranera_crm.organization_caps.organization_validate",
+		"before_rename": "pranera_crm.organization_caps.organization_before_rename",
+		"on_update": "pranera_crm.deal_dashboard.api.bump_cache_version",
+	},
 	"Customer": {"on_update": "pranera_crm.deal_dashboard.api.bump_cache_version"},
 	"Sales Order": {
 		"on_submit": "pranera_crm.deal_dashboard.api.bump_cache_version",
