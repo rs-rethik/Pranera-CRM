@@ -82,6 +82,17 @@
  },
  {
   "doctype": "Custom Field",
+  "name": "CRM Lead-custom_sales_person",
+  "dt": "CRM Lead",
+  "fieldname": "custom_sales_person",
+  "label": "Sales Person",
+  "fieldtype": "Link",
+  "options": "Sales Person",
+  "insert_after": "lead_owner",
+  "modified": "2026-12-02 11:44:10.932071"
+ },
+ {
+  "doctype": "Custom Field",
   "name": "Sales Order-custom_crm_deal",
   "dt": "Sales Order",
   "fieldname": "custom_crm_deal",

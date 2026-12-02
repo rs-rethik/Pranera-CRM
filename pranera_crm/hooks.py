@@ -33,6 +33,7 @@ fixtures = [
 					"CRM Organization-custom_sales_person",
 					"CRM Deal-custom_customer",
 					"CRM Deal-custom_sales_person",
+					"CRM Lead-custom_sales_person",
 					"Sales Order-custom_crm_deal",
 				],
 			]
@@ -45,7 +46,11 @@ standard_queries = {"CRM Lost Reason": "pranera_crm.lost_reasons.search"}
 
 doc_events = {
 	"CRM Lead": {
-		"validate": "pranera_crm.lost_reasons.validate",
+		"validate": [
+			"pranera_crm.lost_reasons.validate",
+			# a lead for an existing customer gets the customer's Sales Person (lead_sales_person.py)
+			"pranera_crm.lead_sales_person.set_sales_person",
+		],
 		# a lead's contact joins the organization / customer its Organization names (lead_contact.py)
 		"after_insert": "pranera_crm.lead_contact.on_lead_change",
 		"on_update": "pranera_crm.lead_contact.on_lead_change",

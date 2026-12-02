@@ -42,7 +42,7 @@ def link_contact(lead: str) -> list[str]:
 	if not row or not row.organization:
 		return []
 	organization = frappe.db.exists(ORGANIZATION, row.organization)
-	customer = _customer_of(row.organization, organization)
+	customer = customer_of(row.organization, organization)
 	if not (organization or customer):
 		return []
 	changed = []
@@ -58,7 +58,7 @@ def link_contact(lead: str) -> list[str]:
 	return changed
 
 
-def _customer_of(organization_name: str, organization: str | None) -> str | None:
+def customer_of(organization_name: str, organization: str | None) -> str | None:
 	"""The Customer behind an organization: the organization's own Customer link, else a Customer with
 	that name or customer name."""
 	if organization and frappe.get_meta(ORGANIZATION).has_field("custom_customer"):
