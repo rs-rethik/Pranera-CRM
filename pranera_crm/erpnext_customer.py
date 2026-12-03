@@ -78,6 +78,8 @@ def lookup_gstin(gstin: str) -> dict:
 	address = info.get("permanent_address") or {}
 	result = {
 		"business_name": info.get("business_name") or "",
+		# the registered name: business_name is the trade name for a proprietorship (Sales One's lead)
+		"legal_name": info.get("legal_name") or "",
 		"gst_category": info.get("gst_category") or "",
 		"status": info.get("status") or "",
 		"address": {
