@@ -8,16 +8,19 @@ import { redirectToLogin } from './lib/api'
 import { applySiteProperties } from './lib/site'
 import translationPlugin, { setTranslations } from './translation'
 
-function registerServiceWorker() {
-	if (!('serviceWorker' in navigator) || import.meta.env.DEV) return
-
-	const register = () =>
-		navigator.serviceWorker
-			.register('/deal_wizard/sw.js', { scope: '/deal_wizard/' })
-			.catch((err) => console.warn('Pranera CRM: service worker registration failed', err))
-
-	if (document.readyState === 'complete') register()
-	else window.addEventListener('load', register, { once: true })
+// The old Convert to Deal wizard was an installable app with a service worker at /deal_wizard/.
+// Remove it and its caches from browsers that still have it.
+// TODO(2027-06): remove once every browser has opened the page since this release.
+async function removeOldServiceWorker() {
+	if (!('serviceWorker' in navigator)) return
+	const registrations = await navigator.serviceWorker.getRegistrations()
+	const old = registrations.filter((r) => new URL(r.scope).pathname === '/deal_wizard/')
+	if (!old.length) return
+	await Promise.all(old.map((r) => r.unregister()))
+	const names = await caches.keys()
+	await Promise.all(
+		names.filter((n) => n.startsWith('pranera-crm')).map((n) => caches.delete(n))
+	)
 }
 
 async function loadDevBoot() {
@@ -52,7 +55,9 @@ async function boot() {
 	app.use(router)
 	app.mount('#app')
 
-	registerServiceWorker()
+	removeOldServiceWorker().catch((err) =>
+		console.warn('Pranera CRM: could not remove the old service worker', err)
+	)
 }
 
 boot()

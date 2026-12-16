@@ -2,37 +2,27 @@
 
 <h1>Pranera CRM</h1>
 
-**A step-by-step "Convert to Deal" wizard for Frappe CRM, with guided ERPNext Customer creation**
+**Pranera's additions to Frappe CRM: Deal Dashboard, reports and the lead conversion backend**
 
 </div>
 
 ## Pranera CRM
 
-Pranera CRM replaces Frappe CRM's *Convert to Deal* dialog with a full-page wizard (installable as a PWA)
-that converts a Lead into a Deal and, in the same flow, creates the matching ERPNext **Customer**, **Address**
-and **Contact**. Instead of raw record pickers, every ERPNext link field (Customer Group, Territory, GST
-Category, Payment Terms, …) is chosen through a plain-language question that an admin configures.
+Pranera CRM adds these parts to Frappe CRM. Nothing under `apps/crm` is changed.
 
-The conversion itself is done by CRM's own `convert_to_deal`. Nothing under `apps/crm` is modified.
+-   **Deal Dashboard:** a CRM page at `/crm/deal-dashboard`. See [docs/deal-dashboard.md](docs/deal-dashboard.md).
+-   **Reports:** pinned reports as CRM pages at `/crm/pinned-reports`. See
+    [docs/crm-sidebar-reports.md](docs/crm-sidebar-reports.md).
+-   **Lead conversion backend:** the API that Sales One's convert wizard uses. It converts a Lead into a Deal
+    with CRM's own `convert_to_deal`. Then it makes the matching ERPNext **Customer**, **Address** and
+    **Contact**. An admin sets the questions that choose the Customer's link fields in **Customer Wizard
+    Mapping**.
+-   **Lead and deal rules:** the customer's Sales Person on a lead or a deal,
+    lost reasons, and the lead's contact under its organization.
+-   **WhatsApp jobs:** a message to the owner of an idle lead or deal, and the conversion report PDF.
 
-### Key Features
-
--   **Four-step wizard:** Organization → Contact → Deal details → Review, at `/deal_wizard/<lead>`. Deal
-    fields are rendered from CRM's own *Required Fields* layout.
--   **Question-driven Customer setup:** admins define questions and answers in **Customer Wizard Mapping**;
-    each answer maps to a real field value, so users never see raw ERPNext masters.
--   **GST first:** "Does the customer have a GST Number?" fetches the business name and address through India
-    Compliance and locks those fields; otherwise they are entered by hand.
--   **Individual or Business:** an Individual never gets a CRM Organization; the Customer is named after the
-    contact.
--   **Reuse existing records:** choose an existing Organization, Contact or Address from a list of likely
-    matches instead of creating duplicates.
--   **Email verification:** a new contact's email must be verified with a one-time code before submit.
--   **Deal is never lost:** the Customer step runs in a savepoint; if it fails, the Deal stays converted and
-    the user can fix the answers and retry.
--   **Safe by default:** new Customers are created *disabled*, the Sales Person comes from the logged-in user,
-    and CRM's own competing "create Customer on status change" setting is switched off.
--   **Drafts and offline:** progress is saved per lead on the device and restored on return.
+In CRM, **Convert to Deal** on a Lead opens CRM's own dialog. The Convert to Deal wizard that this app showed
+in CRM until December 2026 is removed. An old `/deal_wizard/<lead>` link opens the lead in CRM.
 
 ### Requirements
 
@@ -56,16 +46,11 @@ bench restart
 
 The Vue build is committed, so no frontend build is needed to run the app.
 
-## Usage
-
-Open a Lead in CRM and click **Convert to Deal**, or go to `/deal_wizard/<lead name>`.
-
 ## Configuration
 
 | Where | What |
 | --- | --- |
-| **Desk → FCRM Settings** (`/app/fcrm-settings`), *Defaults* tab → **Enable Convert to Deal Wizard** | On by default. Off falls back to CRM's standard dialog. It is not in the CRM app's own Settings popup, which has a fixed list of switches and no extension point. |
-| **Desk → ERPNext CRM Settings** (`/app/erpnext-crm-settings`, or CRM Settings → ERPNext) → **Enabled** | Turns on the ERPNext Customer section of the wizard. |
+| **Desk → ERPNext CRM Settings** (`/app/erpnext-crm-settings`, or CRM Settings → ERPNext) → **Enabled** | Turns on the ERPNext Customer setup of a converted lead. |
 | **Customer Wizard Mapping** | The questions, answers and the field values they set. Editable by System Manager only; edits survive `bench migrate`. |
 | **Email Account** | A default outgoing account, needed to send verification codes. |
 
@@ -73,7 +58,7 @@ In the form, the target doctype is limited to Customer, Address, Contact and CRM
 
 A Customer Wizard Mapping row defines a question, its answers (each with the value it writes), the target
 field, optional branching (`depends_on_question`), an optional secondary target, mandatory/fallback rules, and
-which roles may override the result on the Review step. Fixed questions list curated answers; Dynamic
+which roles may override the result. Fixed questions list curated answers; Dynamic
 questions list live records from another doctype. Mapped Link and Select values are validated when saved.
 
 ## Development
@@ -101,21 +86,19 @@ pre-commit install
 
 ### Layout
 
--   `pranera_crm/api.py`: wizard context, candidate search, `convert`, `setup_customer_for_deal`
+-   `pranera_crm/api.py`: conversion context, candidate search, `convert`, `setup_customer_for_deal`
 -   `pranera_crm/customer_wizard.py`: question resolution engine
 -   `pranera_crm/erpnext_customer.py`: Customer, Address and Contact creation; GSTIN lookup
 -   `pranera_crm/email_verification.py`: email one-time codes
 -   `pranera_crm/setup.py`, `pranera_crm/data/`: install and migrate seeding
--   `frontend/`: Vue 3 + frappe-ui + Vite app
+-   `pranera_crm/deal_dashboard/`: the Deal Dashboard numbers
+-   `pranera_crm/public/js/crm_shell/`: the pages inside CRM
+-   `frontend/`: Vue 3 + frappe-ui + Vite app for the Deal Dashboard and the Reports
 
 ## Known Limitations
 
 -   UI strings are English only.
 -   One Customer, one Address and one Contact per conversion.
--   Editing a "create new" Organization or Contact updates the CRM Lead, because that is how CRM builds the
-    new records.
--   Tax Category is only resolved for a GST "Composition" answer.
--   Deal step fields follow CRM's own layout and pickers.
 
 ## Contributing
 

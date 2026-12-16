@@ -24,11 +24,11 @@
 | `pranera_crm/report.py` | API: `get_fcrm_reports`, `get_pinned_reports`, `pin_report(s)`, `unpin_report`, `get_report_meta`, `get_report_data`, `export_report`. Port of the PR's `crm/api/report.py`; `export_report` also works on Frappe v15 (no cell styles, no `decimal_sep`) |
 | `pranera_crm/www/crm.py`, `crm.html` | Take over `/crm` (installed after `crm`), include CRM's own page and add the `crm_shell` scripts |
 | `pranera_crm/public/js/crm_shell/` | Adds the pages to CRM's router and the section to CRM's sidebar. See [Pranera pages inside Frappe CRM](crm-shell.md). `reports.js` holds the Reports pages. Messages from the page: `pranera:pins-changed`, `pranera:open-crm`, `pranera:open-menu` |
-| `pranera_crm/www/deal_wizard.py` | `is_panel_request()`: `/deal_wizard/reports...` stays reachable when the wizard is switched off |
+| `pranera_crm/www/deal_wizard.py` | `is_panel_request()`: the SPA serves only `/deal_wizard/reports...` and `/deal_wizard/dashboard`. Any other address goes to CRM. |
 | `frontend/src/pages/Reports.vue`, `Report.vue` | Pinned list + add dialog; the report page |
 | `frontend/src/components/Report{Export,Print}Modal.vue`, `MultiLinkSelect.vue` | Ported from the PR |
 | `frontend/src/lib/reports.js` | Ported from the PR's `utils/reports.js` (filters, values, print HTML, downloads) |
-| `frontend/src/router.js` | `/reports` and `/reports/:reportName`, before `/:name` (the wizard) |
+| `frontend/src/router.js` | `/reports` and `/reports/:reportName` |
 | `pranera_crm/tests/test_report.py`, `frontend/tests/reports.test.js` | Ported tests |
 
 ## Why it's done this way

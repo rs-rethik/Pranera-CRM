@@ -500,83 +500,42 @@ class TestWhoami(CRMTestCase):
 		self.assertIn(whoami, frappe.guest_methods)
 
 
-class TestWizardSwitch(CRMTestCase):
-	"""CRM Settings > Enable Convert to Deal Wizard"""
-
+class TestDealWizardPage(CRMTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 
 	def tearDown(self):
-		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
-	def _set(self, value):
-		from pranera_crm.settings import ENABLE_FIELD, SETTINGS
+	def _get_context(self, path):
+		from pranera_crm.www.deal_wizard import get_context
 
-		frappe.db.set_single_value(SETTINGS, ENABLE_FIELD, value)
+		previous = getattr(frappe.local, "request", None)
+		try:
+			frappe.local.request = frappe._dict(path=path, query_string=b"")
+			return get_context(frappe._dict())
+		finally:
+			frappe.local.request = previous
 
-	def test_custom_field_exists_on_crm_settings(self):
-		from pranera_crm.settings import ENABLE_FIELD, SETTINGS
+	def test_context_carries_the_boot_data_and_requests_a_commit(self):
+		from unittest.mock import patch
 
-		df = frappe.get_meta(SETTINGS).get_field(ENABLE_FIELD)
-		self.assertIsNotNone(df)
-		self.assertEqual(df.fieldtype, "Check")
-		self.assertEqual(str(df.default), "1")
+		frappe.local.flags.commit = False
+		with patch("frappe.db.commit") as commit:
+			context = self._get_context("/deal_wizard/dashboard")
+		commit.assert_not_called()
+		self.assertEqual(context.boot["pranera_user"], "Administrator")
+		self.assertTrue(frappe.local.flags.commit)
 
-	def test_enabled_by_default_when_never_saved(self):
-		from pranera_crm.settings import ENABLE_FIELD, SETTINGS, is_wizard_enabled
+	def test_the_reports_are_served(self):
+		self.assertIn("boot", self._get_context("/deal_wizard/reports/Deals by Status"))
 
-		frappe.db.sql(
-			"delete from `tabSingles` where `doctype` = %s and `field` = %s", (SETTINGS, ENABLE_FIELD)
-		)
-		self.assertTrue(is_wizard_enabled())
+	def test_the_old_wizard_page_redirects_to_crm(self):
+		with self.assertRaises(frappe.Redirect):
+			self._get_context("/deal_wizard/CRM-LEAD-2026-00001")
+		self.assertEqual(frappe.local.flags.redirect_location, "/crm/leads/CRM-LEAD-2026-00001")
 
-	def test_ticked_and_unticked(self):
-		from pranera_crm.api import wizard_enabled
-
-		self._set(1)
-		self.assertTrue(wizard_enabled())
-		self._set(0)
-		self.assertFalse(wizard_enabled())
-
-	def test_disabled_blocks_every_wizard_api(self):
-		from pranera_crm.api import WizardDisabled, search_candidates
-
-		lead = make_lead()
-		self._set(0)
-
-		with self.assertRaises(WizardDisabled):
-			get_wizard_context(lead.name)
-		with self.assertRaises(WizardDisabled):
-			search_candidates(lead.name)
-		with self.assertRaises(WizardDisabled):
-			convert(lead.name, deal={"status": deal_status()})
-
-		lead.reload()
-		self.assertFalse(lead.converted)
-		from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
-
-		self.assertTrue(convert_to_deal(lead=lead.name, deal={"status": deal_status()}))
-
-	def test_reenabled_wizard_works_again(self):
-		lead = make_lead()
-		self._set(0)
-		self._set(1)
-		self.assertTrue(convert_deal(lead.name, deal={"status": deal_status()}))
-
-	def test_default_is_written_once_and_never_overwrites_an_admin_choice(self):
-		from pranera_crm.settings import DEFAULT_APPLIED, ensure_default, is_wizard_enabled
-
-		frappe.db.set_default(DEFAULT_APPLIED, "")
-		self._set(0)
-		ensure_default()
-		self.assertTrue(is_wizard_enabled())
-
-		self._set(0)
-		ensure_default()
-		self.assertFalse(is_wizard_enabled())
-
-	def test_redirect_target_when_disabled(self):
+	def test_an_old_wizard_link_goes_to_the_lead_in_crm(self):
 		from pranera_crm.www.deal_wizard import crm_url_for_request
 
 		previous = getattr(frappe.local, "request", None)
@@ -589,26 +548,6 @@ class TestWizardSwitch(CRMTestCase):
 			self.assertEqual(crm_url_for_request(), "/crm")
 		finally:
 			frappe.local.request = previous
-
-
-class TestDealWizardPage(CRMTestCase):
-	def setUp(self):
-		frappe.set_user("Administrator")
-
-	def tearDown(self):
-		frappe.db.rollback()
-
-	def test_context_carries_the_boot_data_and_requests_a_commit(self):
-		from unittest.mock import patch
-
-		from pranera_crm.www.deal_wizard import get_context
-
-		frappe.local.flags.commit = False
-		with patch("frappe.db.commit") as commit:
-			context = get_context(frappe._dict())
-		commit.assert_not_called()
-		self.assertEqual(context.boot["pranera_user"], "Administrator")
-		self.assertTrue(frappe.local.flags.commit)
 
 
 class TestSiteProperties(CRMTestCase):

@@ -1,4 +1,4 @@
-"""Backend for the Pranera CRM "Convert to Deal" wizard.
+"""Backend of the lead to deal conversion that Sales One's wizard uses.
 
 Everything here is a thin, permission-aware layer over Frappe CRM. The actual
 conversion is delegated to CRM's own ``convert_to_deal``; we only add what it
@@ -19,7 +19,7 @@ from frappe.utils import cint
 from pranera_crm import customer_wizard as cw
 from pranera_crm import erpnext_customer
 from pranera_crm.email_verification import ensure_verified
-from pranera_crm.settings import is_erpnext_customer_enabled, is_wizard_enabled
+from pranera_crm.settings import is_erpnext_customer_enabled
 from pranera_crm.utils import field_meta
 
 LEAD = "CRM Lead"
@@ -76,22 +76,6 @@ class LeadAlreadyConverted(frappe.ValidationError):
 	pass
 
 
-class WizardDisabled(frappe.ValidationError):
-	""" "Enable Convert to Deal Wizard" is off in CRM Settings: CRM's own flow applies."""
-
-
-def _ensure_enabled():
-	if not is_wizard_enabled():
-		frappe.throw(_("The Convert to Deal wizard is turned off in CRM Settings."), WizardDisabled)
-
-
-@frappe.whitelist()
-def wizard_enabled() -> bool:
-	"""Is the wizard switched on in CRM Settings? The Lead page's Form Script asks this
-	to decide between the wizard and CRM's standard Convert to Deal flow."""
-	return is_wizard_enabled()
-
-
 @frappe.whitelist(allow_guest=True)
 def whoami() -> str:
 	"""The session's user. Guests may call it: that is how the SPA tells an expired
@@ -103,7 +87,6 @@ def whoami() -> str:
 @frappe.whitelist()
 def get_wizard_context(lead: str) -> dict:
 	"""Everything the wizard needs to render for ``lead`` in one round trip."""
-	_ensure_enabled()
 	_get_lead_for_read(lead)
 	doc = frappe.get_doc(LEAD, lead)
 
@@ -158,7 +141,6 @@ def search_candidates(
 	mobile_no: str | None = None,
 ) -> dict:
 	"""Re-run the match lookup for values the user edited in the wizard."""
-	_ensure_enabled()
 	_get_lead_for_read(lead)
 	return find_candidates(
 		organization=organization, website=website, email=email, phone=phone, mobile_no=mobile_no
@@ -321,8 +303,6 @@ def convert(
 	that name already exists — resubmit with ``confirm_duplicate_customer=True``
 	to link to it instead of creating a new one.
 	"""
-	_ensure_enabled()
-
 	if not frappe.db.exists(LEAD, lead):
 		frappe.throw(_("Lead {0} does not exist").format(lead), frappe.DoesNotExistError)
 

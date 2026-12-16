@@ -3,7 +3,7 @@ name = "pranera_crm"
 authors = [
     { name = "Aerele Technologies", email = "rethik@aerele.in"}
 ]
-description = "A step-by-step deal conversion wizard for Frappe CRM"
+description = "Pranera's additions to Frappe CRM: Deal Dashboard, reports and lead conversion"
 requires-python = ">=3.10"
 readme = "README.md"
 dynamic = ["version"]

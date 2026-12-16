@@ -1,4 +1,7 @@
-"""Boot data for the /deal_wizard single page app (mirrors crm/www/crm.py)."""
+"""Boot data for the /deal_wizard single page app (mirrors crm/www/crm.py).
+
+The app holds the Deal Dashboard and the Reports, which public/js/crm_shell shows inside CRM. Any other
+address under /deal_wizard (the old Convert to Deal wizard was /deal_wizard/<lead>) goes to CRM."""
 
 from urllib.parse import quote, unquote
 
@@ -6,7 +9,7 @@ import frappe
 from frappe import _
 from frappe.translate import get_messages_for_boot
 
-from pranera_crm.settings import get_site_properties, is_wizard_enabled
+from pranera_crm.settings import get_site_properties
 
 no_cache = 1
 
@@ -22,10 +25,7 @@ def get_context(context):
 	if not check_app_permission():
 		frappe.throw(_("You do not have permission to access Frappe CRM"), frappe.PermissionError)
 
-	if not is_wizard_enabled() and not is_panel_request():
-		# "Enable Convert to Deal Wizard" is off in CRM Settings: use CRM's own flow.
-		# Reports and the Deal Dashboard share this SPA but aren't part of the wizard,
-		# so they stay reachable.
+	if not is_panel_request():
 		redirect_to(crm_url_for_request())
 
 	context.boot = get_boot()

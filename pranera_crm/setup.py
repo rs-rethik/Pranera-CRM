@@ -3,12 +3,8 @@ import json
 import frappe
 
 from pranera_crm import conversion_report, lost_reasons, owner_follow_up
-from pranera_crm.settings import ensure_default
 
 ERPNEXT_SYNC_DEFAULT_APPLIED = "pranera_crm_erpnext_sync_default_applied"
-
-FORM_SCRIPT = "Pranera Convert Wizard"
-_form_script_enabled_before_sync = {}
 
 
 def _run_safely(step):
@@ -20,23 +16,9 @@ def _run_safely(step):
 		frappe.log_error(title=f"Pranera CRM: {step.__name__} failed")
 
 
-def before_migrate():
-	"""Capture the Form Script's current `enabled` state before fixture sync (which
-	runs later in this same `bench migrate`) unconditionally resets it back to the
-	shipped default — see `restore_form_script_enabled_state`."""
-	try:
-		if frappe.db.exists("CRM Form Script", FORM_SCRIPT):
-			_form_script_enabled_before_sync["enabled"] = frappe.db.get_value(
-				"CRM Form Script", FORM_SCRIPT, "enabled"
-			)
-	except Exception:
-		frappe.log_error(title="Pranera CRM: before_migrate failed")
-
-
 def after_install():
 	try:
 		for step in (
-			ensure_default,
 			ensure_payment_terms_template,
 			ensure_territories,
 			ensure_customer_wizard_questions,
@@ -54,8 +36,6 @@ def after_install():
 def after_migrate():
 	try:
 		for step in (
-			restore_form_script_enabled_state,
-			ensure_default,
 			ensure_payment_terms_template,
 			ensure_territories,
 			ensure_customer_wizard_questions,
@@ -68,19 +48,6 @@ def after_migrate():
 			_run_safely(step)
 	except Exception:
 		frappe.log_error(title="Pranera CRM: after_migrate failed")
-
-
-def restore_form_script_enabled_state():
-	"""Fixture sync (which runs before `after_migrate`, inside the same `bench
-	migrate`) always re-imports the CRM Form Script fixture, including its pinned
-	`enabled: 1` — silently undoing an admin's deliberate disable. Restore
-	whatever `before_migrate` captured just before that happened. A no-op on
-	install (nothing was captured, since the doc didn't exist yet)."""
-	if "enabled" not in _form_script_enabled_before_sync:
-		return
-	enabled = _form_script_enabled_before_sync.pop("enabled")
-	if frappe.db.exists("CRM Form Script", FORM_SCRIPT):
-		frappe.db.set_value("CRM Form Script", FORM_SCRIPT, "enabled", enabled)
 
 
 def ensure_payment_terms_template():
@@ -152,9 +119,8 @@ def ensure_erpnext_customer_sync_disabled():
 	Deal. CRM's own `ERPNext CRM Settings.create_customer_on_status_change`
 	(separate from the `.enabled` flag pranera_crm's own bridge already checks)
 	drives a `CRM Deal.on_update` hook that creates a Customer with no check for
-	one the wizard already created — so default that setting off, once, the same
-	"set it, never fight an admin's later choice" way `settings.ensure_default`
-	handles the wizard's own switch."""
+	one the wizard already created — so default that setting off, once, and never
+	fight an admin's later choice."""
 	settings = "ERPNext CRM Settings"
 	field = "create_customer_on_status_change"
 	if not frappe.get_meta(settings).has_field(field):
