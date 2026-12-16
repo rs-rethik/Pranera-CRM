@@ -5,8 +5,7 @@ import { __ } from '@/translation'
 export const router = createRouter({
 	history: createWebHistory('/deal_wizard/'),
 	routes: [
-		{ path: '/', name: 'Home', component: () => import('@/pages/Home.vue') },
-		// the next three are pages of CRM: pranera_crm/public/js/crm_shell shows them inside it
+		// pages of CRM: pranera_crm/public/js/crm_shell shows them inside it
 		{ path: '/reports', name: 'Reports', component: () => import('@/pages/Reports.vue') },
 		{
 			path: '/reports/:reportName',
@@ -19,12 +18,6 @@ export const router = createRouter({
 			name: 'DealDashboard',
 			component: () => import('@/pages/DealDashboard.vue'),
 			meta: { title: 'Deal Dashboard' },
-		},
-		{
-			path: '/:name',
-			name: 'Wizard',
-			component: () => import('@/pages/Wizard.vue'),
-			props: true,
 		},
 	],
 	scrollBehavior: () => ({ top: 0 }),

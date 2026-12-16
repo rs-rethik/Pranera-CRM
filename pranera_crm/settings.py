@@ -1,61 +1,17 @@
-"""CRM Settings integration: the on/off switch and the site properties the wizard follows."""
+"""CRM Settings integration: the ERPNext link switch and the site properties the SPA follows."""
 
 import frappe
 from frappe.utils import cint
 
 SETTINGS = "FCRM Settings"
-ENABLE_FIELD = "enable_convert_to_deal_wizard"
-
-
-def is_wizard_enabled() -> bool:
-	"""Is "Enable Convert to Deal Wizard" ticked in CRM Settings?
-
-	Reads the raw Singles row instead of ``get_single_value``: that helper returns
-	``0`` both for "unticked" and for "never saved", and a never-saved switch must
-	count as enabled (its default). If the custom field doesn't exist, the wizard
-	is enabled too, so a half-installed app never hides CRM's own button.
-	"""
-	if not frappe.get_meta(SETTINGS).has_field(ENABLE_FIELD):
-		return True
-
-	value = frappe.db.sql(
-		"select `value` from `tabSingles` where `doctype` = %s and `field` = %s",
-		(SETTINGS, ENABLE_FIELD),
-	)
-	return True if not value else bool(cint(value[0][0]))
-
-
-DEFAULT_APPLIED = "pranera_crm_wizard_default_applied"
-
-
-def ensure_default():
-	"""Make "Enable Convert to Deal Wizard" start out ticked, exactly once.
-
-	Frappe stores an untouched Check on a Single as ``0`` as soon as the settings
-	are saved for any reason (e.g. during migrate), which is indistinguishable
-	from an admin unticking it. So the default is written the first time this
-	runs, and a marker records that; from then on the stored value is the
-	admin's and is never touched again.
-	"""
-	if not frappe.get_meta(SETTINGS).has_field(ENABLE_FIELD):
-		return
-	if frappe.db.get_default(DEFAULT_APPLIED):
-		return
-
-	frappe.db.set_single_value(SETTINGS, ENABLE_FIELD, 1)
-	frappe.db.set_default(DEFAULT_APPLIED, "1")
-
-
 ERPNEXT_SETTINGS = "ERPNext CRM Settings"
 
 
 def is_erpnext_customer_enabled() -> bool:
 	"""Is CRM's own ERPNext bridge ("ERPNext CRM Settings" > Enabled) on?
 
-	Gates the whole "set up this customer in ERPNext" section of the wizard: when
-	off, the wizard behaves exactly as it did before this feature existed. Unlike
-	``is_wizard_enabled`` there is no separate switch of our own to invent — this
-	reuses the toggle CRM itself already ships and the site owner already set.
+	Gates setting up the ERPNext Customer of a converted lead. It reuses the toggle
+	CRM itself ships, so there is no switch of our own.
 	"""
 	if not frappe.db.exists("DocType", ERPNEXT_SETTINGS):
 		return False

@@ -21,12 +21,6 @@ export function redirectToLogin() {
 	window.location.assign(loginUrl())
 }
 
-/** /deal_wizard/<lead> -> the same lead in CRM; anything else -> the CRM home. */
-export function crmUrlForPath(pathname = window.location.pathname) {
-	const [, lead] = pathname.replace(/^\/deal_wizard\/?/, '/').split('/')
-	return lead ? `/crm/leads/${encodeURIComponent(decodeURIComponent(lead))}` : '/crm'
-}
-
 const navigating = () => new Promise(() => {})
 
 /**
@@ -67,10 +61,6 @@ export async function api(method, params = {}) {
 		sessionStorage.removeItem(CSRF_RELOAD_FLAG)
 		return result
 	} catch (err) {
-		if (err?.exc_type === 'WizardDisabled') {
-			window.location.assign(crmUrlForPath())
-			return navigating()
-		}
 		if (isAuthFailure(err)) {
 			const user = await loggedUser()
 			if (user === 'Guest') {
@@ -104,9 +94,7 @@ export function stripHtml(text) {
 export function errorMessage(err) {
 	if (err instanceof TypeError || err?.status === undefined) {
 		if (!navigator.onLine || err instanceof TypeError) {
-			return __(
-				'Could not reach the server. Check your connection; your draft is saved on this device.'
-			)
+			return __('Could not reach the server. Check your connection.')
 		}
 	}
 	if (err?.exc_type === 'MandatoryError') {

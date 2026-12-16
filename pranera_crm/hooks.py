@@ -1,22 +1,18 @@
 app_name = "pranera_crm"
 app_title = "Pranera CRM"
 app_publisher = "Aerele Technologies"
-app_description = "A step-by-step deal conversion wizard for Frappe CRM"
+app_description = "Pranera's additions to Frappe CRM: Deal Dashboard, reports and lead conversion"
 app_email = "rethik@aerele.in"
 app_license = "mit"
 
 required_apps = ["crm", "erpnext"]
 
 website_route_rules = [
-	{"from_route": "/deal_wizard/sw.js", "to_route": "deal_wizard_sw"},
 	{"from_route": "/deal_wizard/<path:app_path>", "to_route": "deal_wizard"},
 	{"from_route": "/crm-open/<name>", "to_route": "crm_open"},
 ]
 
-page_renderer = ["pranera_crm.sw.ServiceWorkerRenderer"]
-
 fixtures = [
-	{"dt": "CRM Form Script", "filters": [["name", "=", "Pranera Convert Wizard"]]},
 	{
 		"dt": "Custom Field",
 		"filters": [
@@ -24,7 +20,6 @@ fixtures = [
 				"name",
 				"in",
 				[
-					"FCRM Settings-enable_convert_to_deal_wizard",
 					# Pranera's own fields, made on the client site first; the Deal Dashboard reads them.
 					# No module on purpose: uninstalling this app must not drop their data.
 					"CRM Products-custom_uom",
@@ -85,6 +80,5 @@ scheduler_events = {
 	}
 }
 
-before_migrate = "pranera_crm.setup.before_migrate"
 after_install = "pranera_crm.setup.after_install"
 after_migrate = "pranera_crm.setup.after_migrate"

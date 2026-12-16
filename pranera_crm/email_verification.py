@@ -1,4 +1,4 @@
-"""Email ownership check for a new Contact's email in the Convert to Deal wizard.
+"""Email ownership check for a new Contact's email in the lead to deal conversion.
 
 The address belongs to the customer, not to a Frappe ``User``, so ``frappe.twofactor``
 (hard-wired to a User's email and the login flow) can't be called as-is. This reuses
@@ -38,9 +38,6 @@ def _key(kind: str, lead: str, email: str) -> str:
 
 
 def _check_request(lead: str, email: str):
-	from pranera_crm.api import _ensure_enabled
-
-	_ensure_enabled()
 	if not frappe.db.exists(LEAD, lead):
 		frappe.throw(_("Lead {0} does not exist").format(lead), frappe.DoesNotExistError)
 	if not frappe.has_permission(LEAD, "write", lead):

@@ -870,20 +870,6 @@ class TestSetupCustomerForDeal(CRMTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			setup_customer_for_deal(response["deal"])
 
-	def test_works_even_when_the_wizard_toggle_is_off(self):
-		"""E7: deliberately gated only by the ERPNext bridge, not is_wizard_enabled()
-		— "finish what you started" even if an admin disables the wizard mid-flight,
-		unlike every other wizard endpoint. Pins that intentional asymmetry."""
-		from pranera_crm.settings import ENABLE_FIELD, SETTINGS
-
-		lead = make_lead()
-		response = convert(lead.name, deal={"status": deal_status()}, setup_customer=False)
-
-		frappe.db.set_single_value(SETTINGS, ENABLE_FIELD, 0)
-		retry = setup_customer_for_deal(response["deal"])
-		self.assertIsNone(retry["customer_error"])
-		self.assertTrue(retry["customer"])
-
 
 class TestLookupGstin(CRMTestCase):
 	_used_gstins: ClassVar[list] = []

@@ -60,8 +60,8 @@ class TestEnsureCustomerWizardQuestions(CRMTestCase):
 
 class TestEnsureErpnextCustomerSyncDisabled(CRMTestCase):
 	"""F2: pranera_crm's wizard is meant to be the only place a Customer gets
-	created from a Deal — default CRM's own competing setting off, once, the same
-	"never fight an admin's later choice" way `settings.ensure_default` does."""
+	created from a Deal — default CRM's own competing setting off, once, and never
+	fight an admin's later choice."""
 
 	SETTINGS = "ERPNext CRM Settings"
 	FIELD = "create_customer_on_status_change"
@@ -140,7 +140,9 @@ class TestHooksLogInsteadOfFailing(CRMTestCase):
 		from unittest.mock import patch
 
 		with (
-			patch.object(setup, "ensure_default", new=_failing("ensure_default")),
+			patch.object(
+				setup, "ensure_payment_terms_template", new=_failing("ensure_payment_terms_template")
+			),
 			patch.object(setup, "ensure_territories") as later_step,
 			patch("frappe.log_error") as log_error,
 		):
@@ -148,7 +150,7 @@ class TestHooksLogInsteadOfFailing(CRMTestCase):
 
 		later_step.assert_called_once()
 		log_error.assert_called_once()
-		self.assertIn("ensure_default", log_error.call_args.kwargs["title"])
+		self.assertIn("ensure_payment_terms_template", log_error.call_args.kwargs["title"])
 
 	def test_after_install_also_survives_a_failing_step(self):
 		from unittest.mock import patch
@@ -163,17 +165,6 @@ class TestHooksLogInsteadOfFailing(CRMTestCase):
 			setup.after_install()
 
 		last_step.assert_called_once()
-		log_error.assert_called_once()
-
-	def test_before_migrate_logs_instead_of_raising(self):
-		from unittest.mock import patch
-
-		with (
-			patch("frappe.db.exists", side_effect=Exception("db gone")),
-			patch("frappe.log_error") as log_error,
-		):
-			setup.before_migrate()
-
 		log_error.assert_called_once()
 
 	def test_after_install_and_after_migrate_log_even_if_the_step_runner_breaks(self):
